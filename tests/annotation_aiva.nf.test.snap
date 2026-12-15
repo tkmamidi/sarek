@@ -1,0 +1,61 @@
+{
+    "Fails with profile test --tools aiva and no annotator": {
+        "content": [
+            [
+                "pipeline_info"
+            ],
+            "No stable content",
+            "No BAM files",
+            "No CRAM files",
+            "No VCF files",
+            "No warnings",
+            [
+                "[ERROR] `--tools aiva` needs an annotated VCF. Add an annotator to --tools, for example `--tools vep,aiva`."
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.3",
+            "nextflow": "26.10.8"
+        },
+        "timestamp": "2026-12-15T11:12:57.295408218"
+    },
+    "-profile test --tools bcfann,aiva -stub": {
+        "content": [
+            3,
+            {
+                "AIVA_AGENT": {
+                    "aiva_agent": "1.0.2"
+                },
+                "BCFTOOLS_ANNOTATE": {
+                    "bcftools": "1.23.1"
+                }
+            },
+            [
+                "annotation",
+                "annotation/test",
+                "annotation/test/test_BCF.ann.vcf.gz",
+                "annotation/test/test_BCF.ann.vcf.gz.tbi",
+                "csv",
+                "interpretation",
+                "interpretation/aiva",
+                "interpretation/aiva/test",
+                "interpretation/aiva/test/test_BCF.ann.aiva.md",
+                "multiqc",
+                "multiqc/index.json",
+                "multiqc/multiqc_data",
+                "multiqc/multiqc_data/.stub",
+                "multiqc/multiqc_plots",
+                "multiqc/multiqc_plots/.stub",
+                "multiqc/multiqc_report.html",
+                "pipeline_info",
+                "pipeline_info/nf_core_sarek_software_mqc_versions.yml"
+            ],
+            "No warnings"
+        ],
+        "meta": {
+            "nf-test": "0.9.3",
+            "nextflow": "26.10.8"
+        },
+        "timestamp": "2026-12-15T17:31:56.290608974"
+    }
+}

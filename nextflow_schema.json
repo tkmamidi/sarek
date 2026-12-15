@@ -118,8 +118,8 @@
                     "type": "string",
                     "fa_icon": "fas fa-toolbox",
                     "description": "Tools to use for contamination removal, duplicate marking, variant calling and/or for annotation.",
-                    "help_text": "Multiple tools separated with commas.\n\n**Variant Calling:**\n\nGermline variant calling can currently be performed with the following variant callers:\n- SNPs/Indels: DeepVariant, FreeBayes, GATK HaplotypeCaller, mpileup, Sentieon Haplotyper, Parabricks DeepVariant, Parabricks Haplotypecaller \n- Structural Variants: indexcov, Manta, TIDDIT\n- Copy-number: CNVKit\n\nTumor-only somatic variant calling can currently be performed with the following variant callers:\n- SNPs/Indels: FreeBayes, Lofreq, mpileup, Mutect2, Sentieon TNScope, Strelka\n- Structural Variants: Manta, Sentieon TNScope, TIDDIT\n- Copy-number: CNVKit, ControlFREEC\n- Microsatellite Instability: MSIsensor2\n\nSomatic variant calling can currently only be performed with the following variant callers:\n- SNPs/Indels: DeepSomatic, FreeBayes, Mutect2, Parabricks DeepSomatic, Parabricks MutectCaller, Sentieon TNScope, Strelka2 \n- Structural variants: Manta, TIDDIT\n- Copy-Number: ASCAT, CNVKit, Control-FREEC, Sentieon TNScope \n- Microsatellite Instability: MSIsensorpro\n\n> **NB** DeepSomatic and Parabricks DeepSomatic support paired short-read WGS and WES only. Parabricks DeepSomatic requires an NVIDIA GPU.\n\n**Annotation:**\n \n- snpEff, VEP, merge (both consecutively), and bcftools annotate (needs `--bcftools_annotation`).\n\n> **NB** As Sarek will use bgzip and tabix to compress and index VCF files annotated, it expects VCF files to be sorted when starting from `--step annotate`.",
-                    "pattern": "^(?i:((ascat|bbsplit|bcfann|cnvkit|controlfreec|deepsomatic|deepvariant|freebayes|haplotypecaller|indexcov|lofreq|manta|merge|mpileup|msisensor2|msisensorpro|muse|mutect2|ngscheckmate|parabricks_deepsomatic|parabricks_deepvariant|parabricks_haplotypecaller|parabricks_mutectcaller|sentieon_dedup|sentieon_dnascope|sentieon_haplotyper|sentieon_tnscope|snpeff|snpsift|strelka|tiddit|varnet|vep|varlociraptor)?,?)*)(?<!,)$"
+                    "help_text": "Multiple tools separated with commas.\n\n**Variant Calling:**\n\nGermline variant calling can currently be performed with the following variant callers:\n- SNPs/Indels: DeepVariant, FreeBayes, GATK HaplotypeCaller, mpileup, Sentieon Haplotyper, Parabricks DeepVariant, Parabricks Haplotypecaller \n- Structural Variants: indexcov, Manta, TIDDIT\n- Copy-number: CNVKit\n\nTumor-only somatic variant calling can currently be performed with the following variant callers:\n- SNPs/Indels: FreeBayes, Lofreq, mpileup, Mutect2, Sentieon TNScope, Strelka\n- Structural Variants: Manta, Sentieon TNScope, TIDDIT\n- Copy-number: CNVKit, ControlFREEC\n- Microsatellite Instability: MSIsensor2\n\nSomatic variant calling can currently only be performed with the following variant callers:\n- SNPs/Indels: DeepSomatic, FreeBayes, Mutect2, Parabricks DeepSomatic, Parabricks MutectCaller, Sentieon TNScope, Strelka2 \n- Structural variants: Manta, TIDDIT\n- Copy-Number: ASCAT, CNVKit, Control-FREEC, Sentieon TNScope \n- Microsatellite Instability: MSIsensorpro\n\n> **NB** DeepSomatic and Parabricks DeepSomatic support paired short-read WGS and WES only. Parabricks DeepSomatic requires an NVIDIA GPU.\n\n**Annotation:**\n \n- snpEff, VEP, merge (both consecutively), and bcftools annotate (needs `--bcftools_annotation`).\n\n**Interpretation:**\n\n- AIVA (`aiva`): an LLM agent that reviews each annotated VCF and writes a Markdown report. Needs an annotator in `--tools`, a model provider (`--aiva_model`, `--aiva_base_url`) and the Nextflow secret `AIVA_LLM_API_KEY`. Variant data is sent to the model provider you configure.\n\n> **NB** As Sarek will use bgzip and tabix to compress and index VCF files annotated, it expects VCF files to be sorted when starting from `--step annotate`.",
+                    "pattern": "^(?i:((ascat|bbsplit|bcfann|cnvkit|controlfreec|deepsomatic|deepvariant|freebayes|haplotypecaller|indexcov|lofreq|manta|merge|mpileup|msisensor2|msisensorpro|muse|mutect2|ngscheckmate|parabricks_deepsomatic|parabricks_deepvariant|parabricks_haplotypecaller|parabricks_mutectcaller|sentieon_dedup|sentieon_dnascope|sentieon_haplotyper|sentieon_tnscope|snpeff|snpsift|strelka|tiddit|varnet|vep|varlociraptor|aiva)?,?)*)(?<!,)$"
                 },
                 "skip_tools": {
                     "type": "string",
@@ -895,6 +895,54 @@
                 }
             }
         },
+        "aiva_interpretation": {
+            "title": "AIVA interpretation",
+            "type": "object",
+            "fa_icon": "fas fa-user-md",
+            "description": "Options for the AIVA agent run with `--tools aiva`.",
+            "help_text": "AIVA reads each annotated VCF and answers a prompt with a literature-grounded Markdown report. The LLM API key is read from the Nextflow secret `AIVA_LLM_API_KEY` (`nextflow secrets set AIVA_LLM_API_KEY sk-...`). The agent needs outbound HTTPS to the model provider and to public databases (NCBI, ClinicalTrials.gov, Ensembl VEP REST).",
+            "properties": {
+                "aiva_model": {
+                    "type": "string",
+                    "fa_icon": "fas fa-robot",
+                    "description": "Model id for AIVA, exactly as the provider names it.",
+                    "help_text": "Uses the aiva-agent default when not set."
+                },
+                "aiva_base_url": {
+                    "type": "string",
+                    "fa_icon": "fas fa-link",
+                    "description": "Base URL of an OpenAI-compatible provider, e.g. https://api.openai.com/v1.",
+                    "pattern": "^https?://\\S+$"
+                },
+                "aiva_max_turns": {
+                    "type": "integer",
+                    "default": 25,
+                    "minimum": 1,
+                    "fa_icon": "fas fa-redo",
+                    "description": "Maximum agent turns per AIVA run."
+                },
+                "aiva_prompt_file": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "fa_icon": "fas fa-file-alt",
+                    "description": "Prompt used for every annotated VCF.",
+                    "help_text": "Defaults to `assets/aiva/default_prompt.txt`, which asks for clinically relevant variants without a phenotype."
+                },
+                "aiva_prompts": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "schema": "assets/schema_aiva_prompts.json",
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.csv$",
+                    "fa_icon": "fas fa-file-csv",
+                    "description": "CSV with columns `id,prompt_file` giving a prompt per annotated VCF.",
+                    "help_text": "`id` is the id Sarek gives the VCF, the folder name under `annotation/<variantcaller>/`. VCFs with no row use `--aiva_prompt_file`. Use this to pass each patient's phenotype or HPO terms."
+                }
+            }
+        },
         "general_reference_genome_options": {
             "title": "General reference genome options",
             "type": "object",
@@ -1467,6 +1515,9 @@
         },
         {
             "$ref": "#/$defs/annotation"
+        },
+        {
+            "$ref": "#/$defs/aiva_interpretation"
         },
         {
             "$ref": "#/$defs/general_reference_genome_options"

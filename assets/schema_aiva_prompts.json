@@ -1,0 +1,26 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/nf-core/sarek/master/assets/schema_aiva_prompts.json",
+    "title": "nf-core/sarek - per-sample AIVA prompts",
+    "description": "One prompt file per annotated VCF id for --tools aiva",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "id": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "errorMessage": "id must match the id Sarek gives the VCF (the folder name under annotation/<variantcaller>/), without spaces",
+                "meta": ["id"]
+            },
+            "prompt_file": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "errorMessage": "prompt_file must point to an existing UTF-8 text file"
+            }
+        },
+        "required": ["id", "prompt_file"]
+    },
+    "uniqueEntries": ["id"]
+}
