@@ -358,6 +358,10 @@ workflow NFCORE_SAREK {
         params.vep_genome,
         params.vep_species,
         ch_snpsift_db,
+        channel.fromPath(params.aiva_prompt_file ?: "${projectDir}/assets/aiva/default_prompt.txt", checkIfExists: true).collect(),
+        params.aiva_prompts
+            ? channel.fromList(samplesheetToList(params.aiva_prompts, "${projectDir}/assets/schema_aiva_prompts.json")).map { meta, prompt -> [meta.id, prompt] }.toList().map { rows -> rows.collectEntries() }
+            : channel.value([:]),
     )
 
     emit:

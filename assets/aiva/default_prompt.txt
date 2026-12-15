@@ -1,0 +1,5 @@
+Review the variants in this annotated VCF and report the ones most likely to be clinically relevant.
+
+For each candidate, give the gene, HGVS (c. and p.), zygosity, consequence, population allele frequency and the evidence behind it. Classify the top candidates with ACMG/AMP 2015 and cite the literature you used.
+
+No phenotype was supplied for this sample. Do not assume one; say where a phenotype would change the interpretation.

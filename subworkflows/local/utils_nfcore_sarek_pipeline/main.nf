@@ -260,6 +260,7 @@ def validateInputParameters(vep_loftee, vep_loftee_gerp_bigwig, tools) {
     genomeExistsError()
     sparkAndBam()
     parabricksMutectcallerIgnoredParams(tools)
+    aivaNeedsAnnotation(tools)
     noIntervalsWithIntervals()
     intervalsMatchReference()
     lofteeGerpRequiresLoftee(vep_loftee, vep_loftee_gerp_bigwig)
@@ -363,6 +364,13 @@ def parabricksMutectcallerIgnoredParams(tools) {
 def lofteeGerpRequiresLoftee(vep_loftee, vep_loftee_gerp_bigwig) {
     if (vep_loftee_gerp_bigwig && !vep_loftee) {
         error("--vep_loftee_gerp_bigwig requires --vep_loftee.")
+    }
+}
+
+// Exit if AIVA is requested without an annotator: the agent reads consequences from an annotated VCF
+def aivaNeedsAnnotation(tools) {
+    if ('aiva' in tools && !['vep', 'merge', 'snpeff', 'bcfann', 'snpsift'].any { tool -> tool in tools }) {
+        error("`--tools aiva` needs an annotated VCF. Add an annotator to --tools, for example `--tools vep,aiva`.")
     }
 }
 

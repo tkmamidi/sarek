@@ -76,6 +76,8 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and processes d
   - [snpEff](#snpeff)
   - [VEP](#vep)
   - [BCFtools annotate](#bcftools-annotate)
+- [Variant interpretation](#variant-interpretation)
+  - [AIVA](#aiva)
 - [Quality control and reporting](#quality-control-and-reporting)
   - [Quality control](#quality-control)
     - [FastQC](#fastqc)
@@ -1293,6 +1295,22 @@ plus any additional fields selected via the plugins: [Condel](https://www.ensemb
 
 - `{sample,tumorsample_vs_normalsample}.<variantcaller>_bcf.ann.vcf.gz` and `{sample,tumorsample_vs_normalsample}.<variantcaller>_bcf.ann.vcf.gz.tbi`
   - VCF with tabix index
+
+</details>
+
+## Variant interpretation
+
+### AIVA
+
+[AIVA](https://pypi.org/project/aiva-agent/) reads one annotated VCF per sample and variant caller and answers the prompt for it (see [usage](usage.md#aiva-variant-interpretation)). The report is written by a language model: review it before acting on it.
+
+<details markdown="1">
+<summary>Output files for all samples</summary>
+
+**Output directory: `{outdir}/interpretation/aiva/<variantcaller>/{sample,tumorsample_vs_normalsample}/`**
+
+- `<annotated VCF name>.aiva.md`
+  - The agent's report in Markdown
 
 </details>
 

@@ -1,0 +1,35 @@
+def projectDir = new File('.').absolutePath
+
+nextflow_pipeline {
+
+    name "Test pipeline"
+    script "../main.nf"
+
+    def test_scenario = [
+        [
+            name: "-profile test --tools bcfann,aiva -stub",
+            params: [
+                input: "${projectDir}/tests/csv/3.0/vcf_single.csv",
+                step: 'annotate',
+                tools: 'bcfann,aiva'
+            ],
+            stub: true
+        ],
+        [
+            name: "Fails with profile test --tools aiva and no annotator",
+            params: [
+                input: "${projectDir}/tests/csv/3.0/vcf_single.csv",
+                step: 'annotate',
+                tools: 'aiva'
+            ],
+            failure: true,
+            snapshot: 'stdout',
+            snapshot_include: 'needs an annotated VCF'
+        ]
+    ]
+
+    // Generate tests for each scenario
+    test_scenario.each { scenario ->
+        test(scenario.name, UTILS.getTest(scenario))
+    }
+}

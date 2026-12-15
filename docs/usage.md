@@ -1479,6 +1479,45 @@ The following parameters are optional:
 
 - `--bcftools_columns`, path to vcf annotation columns file
 
+## AIVA variant interpretation
+
+[AIVA](https://pypi.org/project/aiva-agent/) is an LLM agent that reads an annotated VCF and answers a prompt with a literature-grounded report: candidate variants, ACMG/AMP classification and the evidence behind it. Add `aiva` to `--tools` together with at least one annotator:
+
+```bash
+nextflow secrets set AIVA_LLM_API_KEY <your_provider_api_key>
+
+nextflow run nf-core/sarek \
+    --input samplesheet.csv \
+    --tools haplotypecaller,vep,aiva \
+    --aiva_model <model_id> \
+    --aiva_base_url https://api.openai.com/v1 \
+    --outdir results
+```
+
+The API key is read only from the Nextflow secret `AIVA_LLM_API_KEY`, so it never appears in the task scripts or the work directory. Any OpenAI-compatible provider works.
+
+AIVA runs once per sample and variant caller. When several annotated VCFs exist for the same one (for example with `--tools snpeff,vep`), it reads the most fully annotated: snpEff then VEP (`merge`), then VEP, then snpEff.
+
+### Prompts
+
+Without a phenotype, AIVA reports the variants that look most clinically relevant on their own. The default prompt is in [`assets/aiva/default_prompt.txt`](../assets/aiva/default_prompt.txt). To change it for every VCF, pass `--aiva_prompt_file`.
+
+To give each patient their own clinical context, such as HPO terms, pass a CSV with `--aiva_prompts`:
+
+```csv title="aiva_prompts.csv"
+id,prompt_file
+patient1_sample1,prompts/patient1_sample1.txt
+```
+
+`id` is the id Sarek gives the annotated VCF, the folder name under `annotation/<variantcaller>/`. VCFs without a row use `--aiva_prompt_file`.
+
+### Before you run it
+
+- **Data leaves your infrastructure.** The agent sends variants from the VCF, and your prompt, to the model provider you configure, and queries public services (NCBI, ClinicalTrials.gov, Ensembl VEP REST). Check that this is allowed for your data before running it on patient samples.
+- **Network access.** The AIVA task needs outbound HTTPS. Many HPC compute nodes have none.
+- **Results are not deterministic.** The same input can give a different report on another run. Treat the report as decision support for a qualified reviewer, not as a result.
+- **Licence.** aiva-agent is distributed under the PolyForm Noncommercial 1.0.0 licence. Commercial use needs a licence from its authors.
+
 ## MultiQC related issues
 
 ### Plots for SnpEff are missing

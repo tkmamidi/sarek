@@ -51,6 +51,9 @@ include { VCF_QC_BCFTOOLS_VCFTOOLS                          } from '../subworkfl
 // Annotation
 include { VCF_ANNOTATE_ALL                                  } from '../subworkflows/local/vcf_annotate_all'
 
+// Interpretation
+include { VCF_INTERPRET_AIVA                                } from '../subworkflows/local/vcf_interpret_aiva'
+
 // MULTIQC
 include { MULTIQC                                           } from '../modules/nf-core/multiqc'
 
@@ -132,6 +135,8 @@ workflow SAREK {
     vep_genome
     vep_species
     snpsift_db // channel: [[databases], [tbis], [vardbs], [fields], [prefixes]]
+    aiva_default_prompt // channel: value, prompt file used for ids without their own
+    aiva_prompts        // channel: value, Map of VCF id -> prompt file
 
     main:
     // To gather all QC reports for MultiQC
@@ -593,6 +598,10 @@ workflow SAREK {
                 bcftools_header_lines,
                 snpsift_db,
             )
+
+            if ('aiva' in tools) {
+                VCF_INTERPRET_AIVA(VCF_ANNOTATE_ALL.out.vcf_ann, aiva_default_prompt, aiva_prompts)
+            }
         }
     }
 
