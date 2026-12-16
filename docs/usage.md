@@ -1481,7 +1481,7 @@ The following parameters are optional:
 
 ## AIVA variant interpretation
 
-[AIVA](https://pypi.org/project/aiva-agent/) is an LLM agent for clinical genomics. With `aiva` in `--tools`, it runs as the last step of the pipeline, reads the run's results with its own tools and writes an HTML report. It needs at least one annotator in `--tools`:
+[AIVA](https://pypi.org/project/aiva-agent/) is an LLM agent for clinical genomics. With `aiva` in `--tools`, it runs after annotation, reads the run's results with its own tools and writes an HTML report. It needs at least one annotator in `--tools`:
 
 ```bash
 nextflow secrets set AIVA_LLM_API_KEY <your_provider_api_key>
@@ -1511,11 +1511,11 @@ A patient's run covers all of its samples, so a tumor and its matched normal are
 
 ### What AIVA gets
 
-Each run gets everything the pipeline produced for its scope:
+Each run gets the pipeline's results for its scope:
 
-- every annotated VCF, small variants and structural or copy-number variants alike. When several annotators ran on the same calls, AIVA gets the most fully annotated VCF. Each VCF is loaded as a view named after its file.
+- every annotated VCF, small variants and structural or copy-number variants alike. When several annotators ran on the same calls, AIVA gets each annotated VCF. Each VCF is loaded as a view named after its file.
 - the BAM files, when the run keeps them (`--save_output_as_bam`, BAM input, or the BAMs Sarek makes for CNVkit, MSIsensor2, MuSE or VarNet). CRAM files are not passed yet.
-- every QC report and the software versions, plus MultiQC's parsed tables when MultiQC ran.
+- the mosdepth coverage summary of each sample, when the run computed coverage. Other QC stays in MultiQC.
 - the reference FASTA, its index and dictionary.
 - `manifest.tsv`, listing every file with its patient, sample, tumor or normal status, caller and variant type.
 

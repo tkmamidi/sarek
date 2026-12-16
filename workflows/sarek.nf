@@ -297,6 +297,7 @@ workflow SAREK {
     )
 
     reports = reports.mix(CRAM_SAMPLEQC.out.reports)
+    aiva_coverage = CRAM_SAMPLEQC.out.coverage
 
     if (tools) {
 
@@ -652,10 +653,8 @@ workflow SAREK {
     ch_multiqc_files = ch_multiqc_files.mix(workflow_summary.collectFile(name: 'workflow_summary_mqc.yaml'))
     ch_multiqc_files = ch_multiqc_files.mix(methods_description.collectFile(name: 'methods_description_mqc.yaml', sort: true))
 
-    def multiqc_inputs = ch_multiqc_files.flatten().collect()
-
     MULTIQC(
-        multiqc_inputs.map { files ->
+        ch_multiqc_files.flatten().collect().map { files ->
             [
                 [id: 'sarek'],
                 files,
@@ -670,14 +669,13 @@ workflow SAREK {
     )
 
     //
-    // INTERPRETATION: AIVA, last, so it can read every output including MultiQC's
+    // INTERPRETATION: AIVA
     //
     if ('aiva' in tools) {
         VCF_INTERPRET_AIVA(
             aiva_vcfs,
             aiva_alignments,
-            multiqc_inputs.ifEmpty([]),
-            MULTIQC.out.data.map { _meta, data -> data }.collect().ifEmpty([]),
+            aiva_coverage,
             fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect().ifEmpty([]),
             aiva_scopes,
             aiva_prompt_file,

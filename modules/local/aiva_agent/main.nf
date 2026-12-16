@@ -10,16 +10,13 @@ process AIVA_AGENT {
     container "docker.io/mhspl/aiva-agent:1.0.2"
 
     input:
-    tuple val(meta), val(vcf_spec), val(bam_spec), val(manifest), path(vcfs, stageAs: 'vcf/*'), path(bams, stageAs: 'bam/*'), path(prompt, stageAs: 'aiva_prompt.txt'), path(clinical, stageAs: 'clinical_information.txt'), path(template, stageAs: 'report_template.html')
-    path(qc, stageAs: 'qc/files/?/*')
-    path(multiqc, stageAs: 'qc/multiqc/*')
+    tuple val(meta), val(vcf_spec), val(bam_spec), val(manifest), path(vcfs, stageAs: 'vcf/*'), path(bams, stageAs: 'bam/*'), path(qc, stageAs: 'qc/*'), path(prompt, stageAs: 'aiva_prompt.txt'), path(clinical, stageAs: 'clinical_information.txt'), path(template, stageAs: 'report_template.html')
     path(reference, stageAs: 'reference/*')
 
     output:
     tuple val(meta), path("*.aiva.html"), emit: html
     tuple val(meta), path("*.aiva.md"), emit: report
-    // Not on the versions topic: AIVA reads the collated versions file, so it cannot also feed it
-    tuple val("${task.process}"), val('aiva_agent'), eval("aiva_agent --version | sed 's/^aiva_agent //'"), emit: versions_aiva_agent
+    tuple val("${task.process}"), val('aiva_agent'), eval("aiva_agent --version | sed 's/^aiva_agent //'"), topic: versions, emit: versions_aiva_agent
 
     when:
     task.ext.when == null || task.ext.when
@@ -47,12 +44,12 @@ process AIVA_AGENT {
 
     ## Where your inputs are
 
-    You are the last step of nf-core/sarek for ${meta.scope} ${meta.id}. Your working directory holds:
+    You are running in nf-core/sarek ${workflow.manifest.version} for ${meta.scope} ${meta.id}. Your working directory holds:
 
     - manifest.tsv: every file you were given, with its alias, patient, sample, status, caller and variant type. Read it first.
     - vcf/: annotated VCFs, loaded as the VCF views named by their alias in manifest.tsv.
     - bam/: alignments, loaded as the BAM views named by their alias, when the run kept BAM files.
-    - qc/files/: the QC reports and software versions from every pipeline step. qc/multiqc/: MultiQC's parsed tables, when MultiQC ran.
+    - qc/: mosdepth coverage summaries, one per sample, when the run computed coverage.
     - reference/: the reference FASTA, its index and dictionary.
     - report_template.html: the report template.
 

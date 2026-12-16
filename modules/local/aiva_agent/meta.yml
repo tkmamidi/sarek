@@ -34,6 +34,10 @@ input:
         type: file
         description: BAM files and their indexes
         pattern: "*.{bam,bai}"
+    - qc:
+        type: file
+        description: mosdepth coverage summaries, one per sample
+        pattern: "*.summary.txt"
     - prompt:
         type: file
         description: Plain-text request for the agent (UTF-8)
@@ -44,12 +48,6 @@ input:
         type: file
         description: HTML report template
         pattern: "*.html"
-  - qc:
-      type: file
-      description: QC reports and software versions from the pipeline
-  - multiqc:
-      type: directory
-      description: MultiQC data folder
   - reference:
       type: file
       description: Reference FASTA, index and dictionary
@@ -71,6 +69,17 @@ output:
           description: The agent's short Markdown summary
           pattern: "*.aiva.md"
   versions_aiva_agent:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - aiva_agent:
+          type: string
+          description: The tool name
+      - "aiva_agent --version | sed 's/^aiva_agent //'":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
     - - ${task.process}:
           type: string
           description: The process the versions were collected from

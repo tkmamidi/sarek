@@ -1302,7 +1302,7 @@ plus any additional fields selected via the plugins: [Condel](https://www.ensemb
 
 ### AIVA
 
-[AIVA](https://pypi.org/project/aiva-agent/) runs last and reviews everything the pipeline produced, per patient and/or for the cohort (see [usage](usage.md#aiva-variant-interpretation)). The report is written by a language model: review it before acting on it.
+[AIVA](https://pypi.org/project/aiva-agent/) reviews the annotated variants, alignments and coverage, per patient and/or for the cohort (see [usage](usage.md#aiva-variant-interpretation)). The report is written by a language model: review it before acting on it.
 
 <details markdown="1">
 <summary>Output files</summary>
