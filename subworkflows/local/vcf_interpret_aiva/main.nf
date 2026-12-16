@@ -17,14 +17,17 @@ workflow VCF_INTERPRET_AIVA {
     prompts // map: patient id (or 'cohort') -> clinical information file, added to the prompt
 
     main:
+    def prompt_files = scopes.collectEntries { scope -> [scope, prompt_file ?: file("${projectDir}/assets/aiva/${scope}_prompt.txt", checkIfExists: true)] }
+    def templates = scopes.collectEntries { scope -> [scope, report_template ?: file("${projectDir}/assets/aiva/${scope}_report_template.html", checkIfExists: true)] }
+
     // One VCF per original call set: when several annotators ran, keep the most fully annotated
     vcf_best = vcf_ann
         .map { meta, vcf, tbi -> [[meta.id, meta.file_name ?: vcf.simpleName], [meta, vcf, tbi]] }
         .groupTuple()
-        .map { _key, entries -> entries.max { entry -> annotationRank(entry[1]) } }
+        .map { key, entries -> [key[1]] + entries.max { entry -> annotationRank(entry[1]) } }
 
-    vcf_keyed = vcf_best.flatMap { meta, vcf, tbi ->
-        def record = fileRecord('vcf', meta, meta.file_name ?: vcf.simpleName, [vcf, tbi])
+    vcf_keyed = vcf_best.flatMap { name, meta, vcf, tbi ->
+        def record = fileRecord('vcf', meta, name, [vcf, tbi])
         scopeKeys(meta, scopes).collect { key -> [key, record] }
     }
 
@@ -37,17 +40,12 @@ workflow VCF_INTERPRET_AIVA {
         .mix(bam_keyed)
         .groupTuple()
         .filter { _key, records -> records.any { record -> record.kind == 'vcf' } }
-        .combine(qc_files.map { files -> [files] })
-        .combine(multiqc_data.map { data -> [data] })
-        .combine(reference.map { files -> [files] })
-        .map { key, records, qc, multiqc, reference_files ->
+        .map { key, records ->
             def scope = key[0]
             def id = key[1]
             def sorted = records.toSorted { a, b -> a.kind <=> b.kind ?: a.alias <=> b.alias }
             def vcfs = sorted.findAll { record -> record.kind == 'vcf' }
             def bams = sorted.findAll { record -> record.kind == 'bam' }
-            def prompt = prompt_file ?: file("${projectDir}/assets/aiva/${scope}_prompt.txt", checkIfExists: true)
-            def template = report_template ?: file("${projectDir}/assets/aiva/${scope}_report_template.html", checkIfExists: true)
             [
                 [id: id, scope: scope],
                 aivaSpec(vcfs),
@@ -55,16 +53,13 @@ workflow VCF_INTERPRET_AIVA {
                 manifestText(sorted),
                 vcfs.collect { record -> record.files }.flatten(),
                 bams.collect { record -> record.files }.flatten(),
-                qc,
-                multiqc,
-                reference_files,
-                prompt,
+                prompt_files[scope],
                 prompts[id] ?: [],
-                template,
+                templates[scope],
             ]
         }
 
-    AIVA_AGENT(aiva_input)
+    AIVA_AGENT(aiva_input, qc_files, multiqc_data, reference)
 
     emit:
     html = AIVA_AGENT.out.html // channel: [ val(meta), *.aiva.html ]
@@ -87,13 +82,14 @@ def fileRecord(kind, meta, name, files) {
         status: sampleStatus(meta),
         caller: kind == 'vcf' ? (meta.variantcaller ?: '') : '',
         type: kind == 'vcf' ? variantType(meta.variantcaller) : 'alignment',
+        path: "${kind}/${files[0].name}",
         files: files,
     ]
 }
 
 // AIVA's --vcf or --bam value: alias=path pairs separated by commas
 def aivaSpec(records) {
-    return records.collect { record -> "${record.alias}=${record.kind}/${record.files[0].name}" }.join(',')
+    return records.collect { record -> "${record.alias}=${record.path}" }.join(',')
 }
 
 // AIVA aliases must be identifiers: letters, digits and underscores, not starting with a digit
@@ -142,7 +138,7 @@ def variantType(caller) {
 def manifestText(records) {
     def header = ['alias', 'kind', 'patient', 'sample', 'status', 'caller', 'variant_type', 'path'].join('\t')
     def rows = records.collect { record ->
-        [record.alias, record.kind, record.patient, record.sample, record.status, record.caller, record.type, "${record.kind}/${record.files[0].name}"].join('\t')
+        [record.alias, record.kind, record.patient, record.sample, record.status, record.caller, record.type, record.path].join('\t')
     }
     return ([header] + rows).join('\n')
 }

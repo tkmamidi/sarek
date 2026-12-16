@@ -7,6 +7,7 @@
 include { paramsSummaryMap                                  } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc                              } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML                            } from 'plugin/nf-core-utils'
+include { annotationTools                                   } from '../subworkflows/local/utils_nfcore_sarek_pipeline'
 include { methodsDescriptionText                            } from '../subworkflows/local/utils_nfcore_sarek_pipeline'
 
 // Create samplesheets to restart from different steps
@@ -301,6 +302,9 @@ workflow SAREK {
 
         bam_variant_calling = channel.empty()
 
+        // AIVA reads BAM only: native BAMs, or every BAM once CRAMs are converted below
+        aiva_alignments = cram_variant_calling.filter { _meta, file, _index -> file.name.endsWith('.bam') }
+
         //  For cnvkit, msisensor2, muse and varnet we need to use bam input and not cram
         if ('cnvkit' in tools || 'msisensor2' in tools || 'muse' in tools || 'varnet' in tools) {
 
@@ -320,12 +324,9 @@ workflow SAREK {
                 .map { meta, bam, bai ->
                     [meta + [data_type: 'bam'], bam, bai]
                 }
-        }
 
-        // Alignments for AIVA: BAM files only (--save_output_as_bam, BAM input, or BAMs made for cnvkit, msisensor2, muse or varnet)
-        aiva_alignments = bam_variant_calling
-            .mix(cram_variant_calling.filter { _meta, file, _index -> file.name.endsWith('.bam') })
-            .unique { meta, _file, _index -> meta.id }
+            aiva_alignments = bam_variant_calling
+        }
 
         // Logic to separate germline samples, tumor samples with no matched normal, and combine tumor-normal pairs
         cram_variant_calling_status = cram_variant_calling.branch { meta, _file, _index ->
@@ -588,7 +589,7 @@ workflow SAREK {
             vcf_to_annotate = input_sample
         }
 
-        if ('merge' in tools || 'snpeff' in tools || 'vep' in tools || 'bcfann' in tools || 'snpsift' in tools) {
+        if (annotationTools().any { tool -> tool in tools }) {
 
             vep_fasta = params.vep_include_fasta ? fasta : [[id: 'null'], []]
 
@@ -651,8 +652,10 @@ workflow SAREK {
     ch_multiqc_files = ch_multiqc_files.mix(workflow_summary.collectFile(name: 'workflow_summary_mqc.yaml'))
     ch_multiqc_files = ch_multiqc_files.mix(methods_description.collectFile(name: 'methods_description_mqc.yaml', sort: true))
 
+    def multiqc_inputs = ch_multiqc_files.flatten().collect()
+
     MULTIQC(
-        ch_multiqc_files.flatten().collect().map { files ->
+        multiqc_inputs.map { files ->
             [
                 [id: 'sarek'],
                 files,
@@ -667,19 +670,21 @@ workflow SAREK {
     )
 
     //
-    // INTERPRETATION: AIVA, last, so it can read every output including MultiQC's; runs only with --tools aiva
+    // INTERPRETATION: AIVA, last, so it can read every output including MultiQC's
     //
-    VCF_INTERPRET_AIVA(
-        aiva_vcfs.filter { _meta, _vcf, _tbi -> 'aiva' in (tools ?: []) },
-        aiva_alignments,
-        ch_multiqc_files.flatten().collect().ifEmpty([]),
-        MULTIQC.out.data.map { _meta, data -> data }.collect().ifEmpty([]),
-        fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect().ifEmpty([]),
-        aiva_scopes,
-        aiva_prompt_file,
-        aiva_report_template,
-        aiva_prompts,
-    )
+    if ('aiva' in tools) {
+        VCF_INTERPRET_AIVA(
+            aiva_vcfs,
+            aiva_alignments,
+            multiqc_inputs.ifEmpty([]),
+            MULTIQC.out.data.map { _meta, data -> data }.collect().ifEmpty([]),
+            fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect().ifEmpty([]),
+            aiva_scopes,
+            aiva_prompt_file,
+            aiva_report_template,
+            aiva_prompts,
+        )
+    }
 
     emit:
     multiqc_report  = MULTIQC.out.report.map { _meta, report -> [report] }.toList() // channel: /path/to/multiqc_report.html

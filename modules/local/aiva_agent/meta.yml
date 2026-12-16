@@ -34,15 +34,6 @@ input:
         type: file
         description: BAM files and their indexes
         pattern: "*.{bam,bai}"
-    - qc:
-        type: file
-        description: QC reports and software versions from the pipeline
-    - multiqc:
-        type: directory
-        description: MultiQC data folder
-    - reference:
-        type: file
-        description: Reference FASTA, index and dictionary
     - prompt:
         type: file
         description: Plain-text request for the agent (UTF-8)
@@ -53,6 +44,15 @@ input:
         type: file
         description: HTML report template
         pattern: "*.html"
+  - qc:
+      type: file
+      description: QC reports and software versions from the pipeline
+  - multiqc:
+      type: directory
+      description: MultiQC data folder
+  - reference:
+      type: file
+      description: Reference FASTA, index and dictionary
 output:
   html:
     - - meta:

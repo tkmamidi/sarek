@@ -367,9 +367,14 @@ def lofteeGerpRequiresLoftee(vep_loftee, vep_loftee_gerp_bigwig) {
     }
 }
 
+// Tools that run VCF_ANNOTATE_ALL
+def annotationTools() {
+    return ['merge', 'snpeff', 'vep', 'bcfann', 'snpsift']
+}
+
 // Exit if AIVA is requested without an annotator: the agent reads consequences from an annotated VCF
 def aivaNeedsAnnotation(tools) {
-    if ('aiva' in tools && !['vep', 'merge', 'snpeff', 'bcfann', 'snpsift'].any { tool -> tool in tools }) {
+    if ('aiva' in tools && !annotationTools().any { tool -> tool in tools }) {
         error("`--tools aiva` needs an annotated VCF. Add an annotator to --tools, for example `--tools vep,aiva`.")
     }
 }
