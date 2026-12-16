@@ -13,8 +13,8 @@
     - Replace every {{placeholder}}. Leave text in [square brackets] exactly as written. Remove all HTML comments from the output.
     - Patient details (name, date of birth, sex, MRN, specimen dates, ordering provider, indication) come only from the prompt.
       When the prompt does not give one, write "Not provided". Never invent patient details.
-    - Take every number (coverage, counts, frequencies, QC metrics) from the files you were given. Never estimate or recompute one.
-    - For QC, copy the value from the tool's own summary (mosdepth summary.txt, samtools stats, Picard metrics, bcftools stats) and name the file it came from.
+    - Take every number (coverage, counts, frequencies) from the files you were given. Never estimate or recompute one.
+    - For coverage, copy the mean from the sample's mosdepth summary.txt in qc/ (the total_region row when present, else total) and name the file.
     - Elements marked data-optional="..." may be removed when the condition in the attribute applies. Every other section stays;
       when it has nothing to report, write "None identified." or "Not available", and say which input was missing.
     - Keep tables within the page width: six columns at most, short cell text.
@@ -479,11 +479,6 @@
             <tr>
               <th>Sample</th>
               <th>Mean coverage</th>
-              <th>Bases ≥ 20×</th>
-              <th>Mapped reads</th>
-              <th>Duplication</th>
-              <th>Variants (SNV / indel)</th>
-              <th>Ti/Tv</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -491,7 +486,7 @@
             {{qc_rows}}
           </tbody>
         </table>
-        <p class="small">[Laboratory acceptance thresholds, e.g. mean coverage ≥ 30×, ≥ 95% of bases ≥ 20×.]</p>
+        <p class="small">[Laboratory acceptance threshold, e.g. mean coverage ≥ 30×.]</p>
         {{qc_comments}}
       </section>
 
@@ -502,7 +497,7 @@
           length.]
         </p>
         <!-- AIVA: the bioinformatics: nf-core/sarek version, reference genome, aligner, variant callers and annotators
-                     with versions, from the software versions file in qc/files, and the AIVA version and model. -->
+                     with versions, from the VCF headers, and the AIVA version and model. -->
         {{bioinformatics_methods}}
       </section>
 
@@ -513,7 +508,7 @@
           segmental duplication, repeat expansions, low-level mosaicism, balanced rearrangements or variants in genes
           not covered by the test. Classification reflects current knowledge and may change.]
         </p>
-        <!-- AIVA: limitations specific to this case: low-coverage regions in relevant genes, missing inputs, anything you could not check. -->
+        <!-- AIVA: limitations specific to this case: low coverage, missing inputs, anything you could not check. -->
         {{case_limitations}}
       </section>
 

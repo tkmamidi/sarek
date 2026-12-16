@@ -3,6 +3,9 @@
         "content": [
             4,
             {
+                "AIVA_AGENT": {
+                    "aiva_agent": "1.0.2"
+                },
                 "BCFTOOLS_ANNOTATE": {
                     "bcftools": "1.23.1"
                 }
@@ -36,9 +39,9 @@
         ],
         "meta": {
             "nf-test": "0.9.3",
-            "nextflow": "26.10.8"
+            "nextflow": "25.10.4"
         },
-        "timestamp": "2026-12-15T19:13:34.797605186"
+        "timestamp": "2026-12-16T05:42:24.454531672"
     },
     "Fails with profile test --tools aiva and no annotator": {
         "content": [
@@ -64,6 +67,9 @@
         "content": [
             3,
             {
+                "AIVA_AGENT": {
+                    "aiva_agent": "1.0.2"
+                },
                 "BCFTOOLS_ANNOTATE": {
                     "bcftools": "1.23.1"
                 }
@@ -94,8 +100,8 @@
         ],
         "meta": {
             "nf-test": "0.9.3",
-            "nextflow": "26.10.8"
+            "nextflow": "25.10.4"
         },
-        "timestamp": "2026-12-15T19:12:59.964990467"
+        "timestamp": "2026-12-16T05:41:16.481883647"
     }
 }

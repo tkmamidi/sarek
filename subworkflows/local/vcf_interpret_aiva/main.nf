@@ -1,5 +1,5 @@
 //
-// INTERPRETATION: AIVA agent over everything the run produced, per patient and/or for the cohort
+// INTERPRETATION: AIVA agent over the run's variants, alignments and coverage, per patient and/or for the cohort
 //
 
 include { AIVA_AGENT } from '../../../modules/local/aiva_agent'
@@ -8,8 +8,7 @@ workflow VCF_INTERPRET_AIVA {
     take:
     vcf_ann // channel: [ val(meta), vcf.gz, vcf.gz.tbi ] annotated VCFs
     alignments // channel: [ val(meta), bam, bai ] (may be empty)
-    qc_files // channel: value, list of QC reports and software versions (may be empty)
-    multiqc_data // channel: value, list holding MultiQC's data folder (may be empty)
+    coverage // channel: [ val(meta), mosdepth summary.txt ] (may be empty)
     reference // channel: value, list of [ fasta, fai, dict ]
     scopes // list: 'patient' and/or 'cohort'
     prompt_file // file or null: prompt for every run, overriding the per-scope default
@@ -20,14 +19,8 @@ workflow VCF_INTERPRET_AIVA {
     def prompt_files = scopes.collectEntries { scope -> [scope, prompt_file ?: file("${projectDir}/assets/aiva/${scope}_prompt.txt", checkIfExists: true)] }
     def templates = scopes.collectEntries { scope -> [scope, report_template ?: file("${projectDir}/assets/aiva/${scope}_report_template.html", checkIfExists: true)] }
 
-    // One VCF per original call set: when several annotators ran, keep the most fully annotated
-    vcf_best = vcf_ann
-        .map { meta, vcf, tbi -> [[meta.id, meta.file_name ?: vcf.simpleName], [meta, vcf, tbi]] }
-        .groupTuple()
-        .map { key, entries -> [key[1]] + entries.max { entry -> annotationRank(entry[1]) } }
-
-    vcf_keyed = vcf_best.flatMap { name, meta, vcf, tbi ->
-        def record = fileRecord('vcf', meta, name, [vcf, tbi])
+    vcf_keyed = vcf_ann.flatMap { meta, vcf, tbi ->
+        def record = fileRecord('vcf', meta, vcf.name, [vcf, tbi])
         scopeKeys(meta, scopes).collect { key -> [key, record] }
     }
 
@@ -36,8 +29,13 @@ workflow VCF_INTERPRET_AIVA {
         scopeKeys(meta, scopes).collect { key -> [key, record] }
     }
 
+    coverage_keyed = coverage.flatMap { meta, summary ->
+        def record = fileRecord('qc', meta, summary.name, [summary])
+        scopeKeys(meta, scopes).collect { key -> [key, record] }
+    }
+
     aiva_input = vcf_keyed
-        .mix(bam_keyed)
+        .mix(bam_keyed, coverage_keyed)
         .groupTuple()
         .filter { _key, records -> records.any { record -> record.kind == 'vcf' } }
         .map { key, records ->
@@ -46,6 +44,7 @@ workflow VCF_INTERPRET_AIVA {
             def sorted = records.toSorted { a, b -> a.kind <=> b.kind ?: a.alias <=> b.alias }
             def vcfs = sorted.findAll { record -> record.kind == 'vcf' }
             def bams = sorted.findAll { record -> record.kind == 'bam' }
+            def qc = sorted.findAll { record -> record.kind == 'qc' }
             [
                 [id: id, scope: scope],
                 aivaSpec(vcfs),
@@ -53,23 +52,18 @@ workflow VCF_INTERPRET_AIVA {
                 manifestText(sorted),
                 vcfs.collect { record -> record.files }.flatten(),
                 bams.collect { record -> record.files }.flatten(),
+                qc.collect { record -> record.files }.flatten(),
                 prompt_files[scope],
                 prompts[id] ?: [],
                 templates[scope],
             ]
         }
 
-    AIVA_AGENT(aiva_input, qc_files, multiqc_data, reference)
+    AIVA_AGENT(aiva_input, reference)
 
     emit:
     html = AIVA_AGENT.out.html // channel: [ val(meta), *.aiva.html ]
     report = AIVA_AGENT.out.report // channel: [ val(meta), *.aiva.md ]
-}
-
-// Higher for richer annotation: snpEff then VEP > VEP > snpEff > others
-def annotationRank(vcf) {
-    def name = vcf.name
-    return (name.contains('_VEP') ? 2 : 0) + (name.contains('_snpEff') ? 1 : 0)
 }
 
 // One file AIVA reads, with what the manifest says about it
@@ -81,7 +75,7 @@ def fileRecord(kind, meta, name, files) {
         sample: meta.sample ?: meta.id,
         status: sampleStatus(meta),
         caller: kind == 'vcf' ? (meta.variantcaller ?: '') : '',
-        type: kind == 'vcf' ? variantType(meta.variantcaller) : 'alignment',
+        type: kind == 'vcf' ? variantType(meta.variantcaller) : (kind == 'bam' ? 'alignment' : 'coverage'),
         path: "${kind}/${files[0].name}",
         files: files,
     ]
@@ -94,7 +88,7 @@ def aivaSpec(records) {
 
 // AIVA aliases must be identifiers: letters, digits and underscores, not starting with a digit
 def aivaAlias(name) {
-    def alias = name.toString().replaceAll(/\.vcf$/, '').replaceAll(/[^A-Za-z0-9_]/, '_')
+    def alias = name.toString().replaceAll(/(\.ann)?\.vcf(\.gz)?$/, '').replaceAll(/[^A-Za-z0-9_]/, '_')
     return alias ==~ /^[A-Za-z].*/ ? alias : "s_${alias}"
 }
 
