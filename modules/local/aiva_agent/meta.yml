@@ -28,12 +28,20 @@ input:
         description: Tab-separated list of every VCF and BAM with patient, sample, status, caller and variant type
     - vcfs:
         type: file
-        description: Annotated VCFs and their tabix indexes
-        pattern: "*.{vcf.gz,vcf.gz.tbi}"
+        description: Annotated VCFs
+        pattern: "*.vcf.gz"
+    - vcf_indexes:
+        type: file
+        description: Tabix indexes of the VCFs, in the same order
+        pattern: "*.vcf.gz.tbi"
     - bams:
         type: file
-        description: BAM files and their indexes
-        pattern: "*.{bam,bai}"
+        description: BAM files
+        pattern: "*.bam"
+    - bam_indexes:
+        type: file
+        description: Indexes of the BAM files, in the same order
+        pattern: "*.bai"
     - qc:
         type: file
         description: mosdepth coverage summaries, one per sample

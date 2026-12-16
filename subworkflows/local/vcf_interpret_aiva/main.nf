@@ -41,18 +41,21 @@ workflow VCF_INTERPRET_AIVA {
         .map { key, records ->
             def scope = key[0]
             def id = key[1]
-            def sorted = records.toSorted { a, b -> a.kind <=> b.kind ?: a.alias <=> b.alias }
-            def vcfs = sorted.findAll { record -> record.kind == 'vcf' }
-            def bams = sorted.findAll { record -> record.kind == 'bam' }
-            def qc = sorted.findAll { record -> record.kind == 'qc' }
+            // Sorted on the full path too, so a resumed run builds the same task inputs
+            def sorted = uniqueAliases(records.toSorted { a, b -> a.kind <=> b.kind ?: a.alias <=> b.alias ?: a.files[0].toString() <=> b.files[0].toString() })
+            def vcfs = staged(sorted.findAll { record -> record.kind == 'vcf' })
+            def bams = staged(sorted.findAll { record -> record.kind == 'bam' })
+            def qc = staged(sorted.findAll { record -> record.kind == 'qc' })
             [
                 [id: id, scope: scope],
                 aivaSpec(vcfs),
                 aivaSpec(bams),
-                manifestText(sorted),
-                vcfs.collect { record -> record.files }.flatten(),
-                bams.collect { record -> record.files }.flatten(),
-                qc.collect { record -> record.files }.flatten(),
+                manifestText(bams + qc + vcfs),
+                vcfs.collect { record -> record.files[0] },
+                vcfs.collect { record -> record.files[1] },
+                bams.collect { record -> record.files[0] },
+                bams.collect { record -> record.files[1] },
+                qc.collect { record -> record.files[0] },
                 prompt_files[scope],
                 prompts[id] ?: [],
                 templates[scope],
@@ -77,9 +80,22 @@ def fileRecord(kind, meta, name, files) {
         status: sampleStatus(meta),
         caller: kind == 'vcf' ? (meta.variantcaller ?: '') : '',
         type: kind == 'vcf' ? variantType(meta.variantcaller) : (kind == 'bam' ? 'alignment' : 'coverage'),
-        path: "${kind}/${files[0].name}",
         files: files,
     ]
+}
+
+// Each file goes in its own numbered folder, matching the module's stageAs: two samples' files can share a name
+def staged(records) {
+    return records.withIndex(1).collect { record, i -> record + [path: "${record.kind}/${i}/${record.files[0].name}"] }
+}
+
+// Suffix repeated aliases with _2, _3, ...
+def uniqueAliases(records) {
+    def counts = [:]
+    return records.collect { record ->
+        counts[record.alias] = (counts[record.alias] ?: 0) + 1
+        counts[record.alias] == 1 ? record : record + [alias: "${record.alias}_${counts[record.alias]}"]
+    }
 }
 
 // AIVA's --vcf or --bam value: alias=path pairs separated by commas
