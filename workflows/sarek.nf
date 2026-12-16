@@ -676,7 +676,7 @@ workflow SAREK {
             aiva_vcfs,
             aiva_alignments,
             aiva_coverage,
-            fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect().ifEmpty([]),
+            fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect(sort: true).ifEmpty([]),
             aiva_scopes,
             aiva_prompt_file,
             aiva_report_template,
