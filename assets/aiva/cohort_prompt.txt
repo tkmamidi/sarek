@@ -1,0 +1,5 @@
+Review the whole cohort and write a cohort summary report.
+
+Summarise QC across samples and name the outliers. Find genes and variants that recur across patients, small variants and structural or copy-number variants alike, and say how many patients carry each. Note variants of likely clinical relevance per patient, with the gene, HGVS or breakpoints, consequence, population frequency and evidence, with citations.
+
+No phenotypes were supplied. Do not assume any.

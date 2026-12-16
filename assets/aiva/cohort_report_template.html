@@ -1,0 +1,192 @@
+<!doctype html>
+<!--
+    nf-core/sarek AIVA cohort report template.
+
+    AIVA fills this file in and writes the result as cohort.aiva.html.
+    Edit it freely: change the layout, styling, sections or wording. Keep the
+    AIVA comments, or write your own: they tell the agent what goes where.
+
+    Rules for AIVA:
+    - Replace every {{placeholder}} and every block marked AIVA. Remove these comments from the output.
+    - Take every number (coverage, counts, frequencies, QC metrics) from the files you were given. Never estimate or recompute one.
+    - For QC, copy the value from the tool's own summary (mosdepth summary.txt, samtools stats, Picard metrics, bcftools stats) and name the file it came from.
+    - When the data for a section is missing, write "Not available" and say which input was missing.
+    - Keep the output one self-contained HTML file: no external scripts, fonts or images.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AIVA cohort report</title>
+    <style>
+      :root {
+        --ink: #1d2330;
+        --muted: #5b6475;
+        --line: #dfe3ea;
+        --accent: #24569b;
+        --warn-bg: #fff6e5;
+        --warn-line: #e3b04b;
+      }
+      body {
+        font:
+          15px/1.55 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        color: var(--ink);
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 32px 24px 64px;
+      }
+      header {
+        border-bottom: 2px solid var(--accent);
+        padding-bottom: 16px;
+        margin-bottom: 24px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 26px;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 32px 0 8px;
+        color: var(--accent);
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .notice {
+        background: var(--warn-bg);
+        border-left: 4px solid var(--warn-line);
+        padding: 10px 14px;
+        margin: 16px 0;
+        font-size: 14px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 8px 0 16px;
+        font-size: 14px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        background: #f4f6f9;
+      }
+      footer {
+        margin-top: 48px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      @media print {
+        body {
+          padding: 0;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Cohort variant report</h1>
+      <div class="meta">{{patient_count}} patients · {{sample_count}} samples · Generated {{report_date}}</div>
+      <div class="notice">
+        This report was drafted by AIVA, an AI agent, from the nf-core/sarek results. It must be reviewed by a qualified
+        professional before it is used for any decision.
+      </div>
+    </header>
+
+    <section id="summary">
+      <h2>Summary</h2>
+      <!-- AIVA: five sentences at most: the cohort's main recurrent findings and any QC concern. -->
+      {{summary}}
+    </section>
+
+    <section id="qc">
+      <h2>Quality control across samples</h2>
+      <!-- AIVA: one row per sample from qc/ (MultiQC tables first). Mark outliers and say why in the last column. -->
+      <table>
+        <thead>
+          <tr>
+            <th>Patient</th>
+            <th>Sample</th>
+            <th>Status</th>
+            <th>Mean coverage</th>
+            <th>% bases ≥ 20x</th>
+            <th>Duplication</th>
+            <th>Variants called</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{qc_rows}}
+        </tbody>
+      </table>
+    </section>
+
+    <section id="recurrent">
+      <h2>Recurrent genes and variants</h2>
+      <!-- AIVA: genes or variants found in more than one patient, most frequent first. Include SVs and CNVs. -->
+      <table>
+        <thead>
+          <tr>
+            <th>Gene</th>
+            <th>Variant or event</th>
+            <th>Type</th>
+            <th>Patients (n)</th>
+            <th>Patient IDs</th>
+            <th>Consequence</th>
+            <th>Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{recurrent_rows}}
+        </tbody>
+      </table>
+    </section>
+
+    <section id="per-patient">
+      <h2>Per-patient highlights</h2>
+      <!-- AIVA: one row per patient with the most relevant finding, or "None found". -->
+      <table>
+        <thead>
+          <tr>
+            <th>Patient</th>
+            <th>Key finding</th>
+            <th>Classification</th>
+            <th>Comment</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{patient_rows}}
+        </tbody>
+      </table>
+    </section>
+
+    <section id="methods">
+      <h2>Methods</h2>
+      <!-- AIVA: pipeline version, reference genome, callers and annotators used, with versions from the software versions file in qc/. -->
+      {{methods}}
+    </section>
+
+    <section id="limitations">
+      <h2>Limitations</h2>
+      {{limitations}}
+    </section>
+
+    <section id="references">
+      <h2>References</h2>
+      {{references}}
+    </section>
+
+    <footer>Generated by nf-core/sarek with AIVA {{aiva_version}}.</footer>
+  </body>
+</html>

@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://raw.githubusercontent.com/nf-core/sarek/master/assets/schema_aiva_prompts.json",
     "title": "nf-core/sarek - per-sample AIVA prompts",
-    "description": "One prompt file per annotated VCF id for --tools aiva",
+    "description": "One prompt file per patient, or for the cohort, for --tools aiva",
     "type": "array",
     "items": {
         "type": "object",
@@ -10,7 +10,7 @@
             "id": {
                 "type": "string",
                 "pattern": "^\\S+$",
-                "errorMessage": "id must match the id Sarek gives the VCF (the folder name under annotation/<variantcaller>/), without spaces",
+                "errorMessage": "id must be a patient ID from the input samplesheet, or 'cohort', without spaces",
                 "meta": ["id"]
             },
             "prompt_file": {

@@ -1,0 +1,7 @@
+Review this patient's sequencing results and write a clinical interpretation report.
+
+Report the variants most likely to be clinically relevant, small variants and structural or copy-number variants alike. For each, give the gene, HGVS (c. and p.) or breakpoints, zygosity or allele fraction, consequence, population frequency and the evidence behind it, with citations. Classify germline variants with ACMG/AMP 2015 and somatic variants with the AMP/ASCO/CAP 2017 tiers.
+
+Check the QC results and say where data quality limits the interpretation, for example low coverage over a reported gene or a sample that fails QC.
+
+No phenotype was supplied. Do not assume one; say where a phenotype would change the interpretation.

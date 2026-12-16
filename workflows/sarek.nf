@@ -135,12 +135,18 @@ workflow SAREK {
     vep_genome
     vep_species
     snpsift_db // channel: [[databases], [tbis], [vardbs], [fields], [prefixes]]
-    aiva_default_prompt // channel: value, prompt file used for ids without their own
-    aiva_prompts        // channel: value, Map of VCF id -> prompt file
+    aiva_scopes          // list: 'patient' and/or 'cohort'
+    aiva_prompt_file     // file or null: prompt overriding the per-scope default
+    aiva_report_template // file or null: HTML template overriding the per-scope default
+    aiva_prompts         // map: patient id (or 'cohort') -> prompt file
 
     main:
     // To gather all QC reports for MultiQC
     reports = channel.empty()
+
+    // To gather inputs for AIVA interpretation
+    aiva_vcfs = channel.empty()
+    aiva_alignments = channel.empty()
 
     /*
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -315,6 +321,11 @@ workflow SAREK {
                     [meta + [data_type: 'bam'], bam, bai]
                 }
         }
+
+        // Alignments for AIVA: BAM files only (--save_output_as_bam, BAM input, or BAMs made for cnvkit, msisensor2, muse or varnet)
+        aiva_alignments = bam_variant_calling
+            .mix(cram_variant_calling.filter { _meta, file, _index -> file.name.endsWith('.bam') })
+            .unique { meta, _file, _index -> meta.id }
 
         // Logic to separate germline samples, tumor samples with no matched normal, and combine tumor-normal pairs
         cram_variant_calling_status = cram_variant_calling.branch { meta, _file, _index ->
@@ -599,9 +610,7 @@ workflow SAREK {
                 snpsift_db,
             )
 
-            if ('aiva' in tools) {
-                VCF_INTERPRET_AIVA(VCF_ANNOTATE_ALL.out.vcf_ann, aiva_default_prompt, aiva_prompts)
-            }
+            aiva_vcfs = VCF_ANNOTATE_ALL.out.vcf_ann
         }
     }
 
@@ -656,6 +665,23 @@ workflow SAREK {
             ]
         }.filter { 'multiqc' !in skip_tools }
     )
+
+    //
+    // INTERPRETATION: AIVA, last, so it can read every output including MultiQC's
+    //
+    if (tools && 'aiva' in tools) {
+        VCF_INTERPRET_AIVA(
+            aiva_vcfs,
+            aiva_alignments,
+            ch_multiqc_files.flatten().collect().ifEmpty([]),
+            MULTIQC.out.data.map { _meta, data -> data }.collect().ifEmpty([]),
+            fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect().ifEmpty([]),
+            aiva_scopes,
+            aiva_prompt_file,
+            aiva_report_template,
+            aiva_prompts,
+        )
+    }
 
     emit:
     multiqc_report  = MULTIQC.out.report.map { _meta, report -> [report] }.toList() // channel: /path/to/multiqc_report.html

@@ -1,0 +1,229 @@
+<!doctype html>
+<!--
+    nf-core/sarek AIVA patient report template.
+
+    AIVA fills this file in and writes the result as <patient>.aiva.html.
+    Edit it freely: change the layout, styling, sections or wording, add your
+    lab's logo or sign-off block. Keep the AIVA comments, or write your own:
+    they tell the agent what goes where.
+
+    Rules for AIVA:
+    - Replace every {{placeholder}} and every block marked AIVA. Remove these comments from the output.
+    - Take every number (coverage, counts, frequencies, QC metrics) from the files you were given. Never estimate or recompute one.
+    - For QC, copy the value from the tool's own summary (mosdepth summary.txt, samtools stats, Picard metrics, bcftools stats) and name the file it came from.
+    - When the data for a section is missing, write "Not available" and say which input was missing.
+    - Keep the output one self-contained HTML file: no external scripts, fonts or images.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AIVA report: {{patient_id}}</title>
+    <style>
+      :root {
+        --ink: #1d2330;
+        --muted: #5b6475;
+        --line: #dfe3ea;
+        --accent: #24569b;
+        --warn-bg: #fff6e5;
+        --warn-line: #e3b04b;
+      }
+      body {
+        font:
+          15px/1.55 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        color: var(--ink);
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 32px 24px 64px;
+      }
+      header {
+        border-bottom: 2px solid var(--accent);
+        padding-bottom: 16px;
+        margin-bottom: 24px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 26px;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 32px 0 8px;
+        color: var(--accent);
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .notice {
+        background: var(--warn-bg);
+        border-left: 4px solid var(--warn-line);
+        padding: 10px 14px;
+        margin: 16px 0;
+        font-size: 14px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 8px 0 16px;
+        font-size: 14px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        background: #f4f6f9;
+      }
+      code {
+        font-size: 13px;
+      }
+      footer {
+        margin-top: 48px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      @media print {
+        body {
+          padding: 0;
+        }
+        h2 {
+          break-after: avoid;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Variant interpretation report</h1>
+      <div class="meta">
+        Patient <strong>{{patient_id}}</strong> · Samples {{sample_list}} · Generated {{report_date}}
+      </div>
+      <div class="notice">
+        This report was drafted by AIVA, an AI agent, from the nf-core/sarek results. It must be reviewed by a qualified
+        professional before it is used for any clinical decision.
+      </div>
+    </header>
+
+    <section id="summary">
+      <h2>Summary</h2>
+      <!-- AIVA: three to five sentences: the most important findings, their classification, and any QC issue that limits them. -->
+      {{summary}}
+    </section>
+
+    <section id="samples">
+      <h2>Samples and data</h2>
+      <!-- AIVA: one row per sample from manifest.tsv. Status is normal, tumor or tumor_vs_normal. -->
+      <table>
+        <thead>
+          <tr>
+            <th>Sample</th>
+            <th>Status</th>
+            <th>Variant callers</th>
+            <th>Alignment provided</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{sample_rows}}
+        </tbody>
+      </table>
+    </section>
+
+    <section id="qc">
+      <h2>Quality control</h2>
+      <!-- AIVA: from qc/ (MultiQC tables, mosdepth, samtools stats, bcftools stats). One row per sample. Flag values that look poor and say why. -->
+      <table>
+        <thead>
+          <tr>
+            <th>Sample</th>
+            <th>Mean coverage</th>
+            <th>% bases ≥ 20x</th>
+            <th>Mapped reads</th>
+            <th>Duplication</th>
+            <th>Variants called</th>
+            <th>Ti/Tv</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{qc_rows}}
+        </tbody>
+      </table>
+      {{qc_comments}}
+    </section>
+
+    <section id="primary">
+      <h2>Primary findings</h2>
+      <!-- AIVA: pathogenic, likely pathogenic or tier I/II variants, small variants first. Cite the evidence in the last column. -->
+      <table>
+        <thead>
+          <tr>
+            <th>Gene</th>
+            <th>Variant (HGVS)</th>
+            <th>Zygosity / VAF</th>
+            <th>Consequence</th>
+            <th>Population frequency</th>
+            <th>Classification</th>
+            <th>Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{primary_rows}}
+        </tbody>
+      </table>
+    </section>
+
+    <section id="sv-cnv">
+      <h2>Structural and copy-number variants</h2>
+      <!-- AIVA: from SV and CNV VCFs (variant type sv or cnv in manifest.tsv). Use the alignments to check support where it helps. -->
+      <table>
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Location / breakpoints</th>
+            <th>Size</th>
+            <th>Genes affected</th>
+            <th>Caller(s)</th>
+            <th>Classification</th>
+            <th>Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{sv_cnv_rows}}
+        </tbody>
+      </table>
+    </section>
+
+    <section id="secondary">
+      <h2>Variants of uncertain significance and secondary findings</h2>
+      <!-- AIVA: VUS worth follow-up, and secondary findings in actionable genes if any. Say briefly why each is listed. -->
+      {{secondary_findings}}
+    </section>
+
+    <section id="methods">
+      <h2>Methods</h2>
+      <!-- AIVA: pipeline version, reference genome, callers and annotators used, with versions from the software versions file in qc/. -->
+      {{methods}}
+    </section>
+
+    <section id="limitations">
+      <h2>Limitations</h2>
+      <!-- AIVA: what this analysis cannot detect or rule out given the data and QC, and anything you could not check. -->
+      {{limitations}}
+    </section>
+
+    <section id="references">
+      <h2>References</h2>
+      {{references}}
+    </section>
+
+    <footer>Generated by nf-core/sarek with AIVA {{aiva_version}}.</footer>
+  </body>
+</html>

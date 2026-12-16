@@ -1302,15 +1302,24 @@ plus any additional fields selected via the plugins: [Condel](https://www.ensemb
 
 ### AIVA
 
-[AIVA](https://pypi.org/project/aiva-agent/) reads one annotated VCF per sample and variant caller and answers the prompt for it (see [usage](usage.md#aiva-variant-interpretation)). The report is written by a language model: review it before acting on it.
+[AIVA](https://pypi.org/project/aiva-agent/) runs last and reviews everything the pipeline produced, per patient and/or for the cohort (see [usage](usage.md#aiva-variant-interpretation)). The report is written by a language model: review it before acting on it.
 
 <details markdown="1">
-<summary>Output files for all samples</summary>
+<summary>Output files</summary>
 
-**Output directory: `{outdir}/interpretation/aiva/<variantcaller>/{sample,tumorsample_vs_normalsample}/`**
+**Output directory: `{outdir}/interpretation/aiva/patient/<patient>/`** (with `--aiva_scope patient`)
 
-- `<annotated VCF name>.aiva.md`
-  - The agent's report in Markdown
+- `<patient>.aiva.html`
+  - The report, filled in from the HTML template
+- `<patient>.aiva.md`
+  - AIVA's short summary of the report
+
+**Output directory: `{outdir}/interpretation/aiva/cohort/`** (with `--aiva_scope cohort`)
+
+- `cohort.aiva.html`
+  - The cohort report, filled in from the HTML template
+- `cohort.aiva.md`
+  - AIVA's short summary of the report
 
 </details>
 

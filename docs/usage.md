@@ -1481,41 +1481,66 @@ The following parameters are optional:
 
 ## AIVA variant interpretation
 
-[AIVA](https://pypi.org/project/aiva-agent/) is an LLM agent that reads an annotated VCF and answers a prompt with a literature-grounded report: candidate variants, ACMG/AMP classification and the evidence behind it. Add `aiva` to `--tools` together with at least one annotator:
+[AIVA](https://pypi.org/project/aiva-agent/) is an LLM agent for clinical genomics. With `aiva` in `--tools`, it runs as the last step of the pipeline, reads the run's results with its own tools and writes an HTML report. It needs at least one annotator in `--tools`:
 
 ```bash
 nextflow secrets set AIVA_LLM_API_KEY <your_provider_api_key>
 
 nextflow run nf-core/sarek \
     --input samplesheet.csv \
-    --tools haplotypecaller,vep,aiva \
+    --tools haplotypecaller,manta,vep,aiva \
+    --save_output_as_bam \
     --aiva_model <model_id> \
     --aiva_base_url https://api.openai.com/v1 \
     --outdir results
 ```
 
-The API key is read only from the Nextflow secret `AIVA_LLM_API_KEY`, so it never appears in the task scripts or the work directory. Any OpenAI-compatible provider works.
+The API key is read only from the Nextflow secret `AIVA_LLM_API_KEY`, so it never appears in the task scripts or the work directory. Any OpenAI-compatible provider works, as does the Anthropic API (`https://api.anthropic.com/v1`).
 
-AIVA runs once per sample and variant caller. When several annotated VCFs exist for the same one (for example with `--tools snpeff,vep`), it reads the most fully annotated: snpEff then VEP (`merge`), then VEP, then snpEff.
+### Per patient or for the cohort
 
-### Prompts
+`--aiva_scope` sets what each AIVA run covers:
 
-Without a phenotype, AIVA reports the variants that look most clinically relevant on their own. The default prompt is in [`assets/aiva/default_prompt.txt`](../assets/aiva/default_prompt.txt). To change it for every VCF, pass `--aiva_prompt_file`.
+| `--aiva_scope`   | Runs                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `patient`        | One per patient, with that patient's files. The default.                                             |
+| `cohort`         | One for the whole samplesheet, with every patient's files and the joint VCF from `--joint_germline`. |
+| `patient,cohort` | Both.                                                                                                |
 
-To give each patient their own clinical context, such as HPO terms, pass a CSV with `--aiva_prompts`:
+A patient's run covers all of its samples, so a tumor and its matched normal are reviewed together.
+
+### What AIVA gets
+
+Each run gets everything the pipeline produced for its scope:
+
+- every annotated VCF, small variants and structural or copy-number variants alike. When several annotators ran on the same calls, AIVA gets the most fully annotated VCF. Each VCF is loaded as a view named after its file.
+- the BAM files, when the run keeps them (`--save_output_as_bam`, BAM input, or the BAMs Sarek makes for CNVkit, MSIsensor2, MuSE or VarNet). CRAM files are not passed yet.
+- every QC report and the software versions, plus MultiQC's parsed tables when MultiQC ran.
+- the reference FASTA, its index and dictionary.
+- `manifest.tsv`, listing every file with its patient, sample, tumor or normal status, caller and variant type.
+
+AIVA's bash tool works in the same folder, so it can read any of these files directly.
+
+### Prompts and report template
+
+The default prompts ask for a clinical interpretation per patient ([`assets/aiva/patient_prompt.txt`](../assets/aiva/patient_prompt.txt)) and a summary of recurrent findings for the cohort ([`assets/aiva/cohort_prompt.txt`](../assets/aiva/cohort_prompt.txt)). Neither assumes a phenotype. To replace the prompt for every run, pass `--aiva_prompt_file`. To give each patient their own clinical context, such as HPO terms, pass a CSV with `--aiva_prompts`:
 
 ```csv title="aiva_prompts.csv"
 id,prompt_file
-patient1_sample1,prompts/patient1_sample1.txt
+patient1,prompts/patient1.txt
+cohort,prompts/cohort.txt
 ```
 
-`id` is the id Sarek gives the annotated VCF, the folder name under `annotation/<variantcaller>/`. VCFs without a row use `--aiva_prompt_file`.
+`id` is the patient ID from the input samplesheet, or `cohort` for the cohort run. Runs without a row use `--aiva_prompt_file` or the default.
+
+AIVA fills in an HTML template: [`assets/aiva/patient_report_template.html`](../assets/aiva/patient_report_template.html) or [`assets/aiva/cohort_report_template.html`](../assets/aiva/cohort_report_template.html). To use your own layout, sections or branding, copy one, edit it and pass it with `--aiva_report_template`. HTML comments starting with `AIVA:` tell the agent what goes in each section.
 
 ### Before you run it
 
-- **Data leaves your infrastructure.** The agent sends variants from the VCF, and your prompt, to the model provider you configure, and queries public services (NCBI, ClinicalTrials.gov, Ensembl VEP REST). Check that this is allowed for your data before running it on patient samples.
+- **Data leaves your infrastructure.** The agent sends variants, QC results and your prompt to the model provider you configure, and queries public services (NCBI, ClinicalTrials.gov, Ensembl VEP REST). Check that this is allowed for your data before running it on patient samples.
 - **Network access.** The AIVA task needs outbound HTTPS. Many HPC compute nodes have none.
 - **Results are not deterministic.** The same input can give a different report on another run. Treat the report as decision support for a qualified reviewer, not as a result.
+- **Cost and time.** A cohort run is one agent session over every patient's files. Large cohorts take longer and cost more, and may need a more focused prompt or a higher `--aiva_max_turns`.
 - **Licence.** aiva-agent is distributed under the PolyForm Noncommercial 1.0.0 licence. Commercial use needs a licence from its authors.
 
 ## MultiQC related issues

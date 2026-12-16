@@ -1,40 +1,71 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: "aiva_agent"
-description: Interpret an annotated VCF with the AIVA clinical-genomics agent and write a report
+description: Review a patient's or a cohort's results with the AIVA clinical-genomics agent and fill in an HTML report
 keywords:
   - variant interpretation
   - acmg
   - llm
   - vcf
+  - bam
 tools:
   - "aiva_agent":
-      description: "Clinical-genomics agent: ask natural-language questions over a local VCF and get literature-grounded answers."
+      description: "Clinical-genomics agent: ask natural-language questions over local VCF and BAM files and get literature-grounded answers."
       homepage: "https://pypi.org/project/aiva-agent/"
       documentation: "https://pypi.org/project/aiva-agent/"
       licence: ["PolyForm-Noncommercial-1.0.0"]
 input:
   - - meta:
         type: map
-        description: Groovy Map containing sample information, e.g. [ id:'sample1', variantcaller:'deepvariant' ]
-    - vcf:
+        description: Groovy Map with the run's id and scope, e.g. [ id:'patient1', scope:'patient' ]
+    - vcf_spec:
+        type: string
+        description: AIVA --vcf value, alias=vcf/<file> pairs separated by commas
+    - bam_spec:
+        type: string
+        description: AIVA --bam value, alias=bam/<file> pairs separated by commas, or empty
+    - manifest:
+        type: string
+        description: Tab-separated list of every VCF and BAM with patient, sample, status, caller and variant type
+    - vcfs:
         type: file
-        description: Annotated, bgzipped VCF
-        pattern: "*.vcf.gz"
-    - tbi:
+        description: Annotated VCFs and their tabix indexes
+        pattern: "*.{vcf.gz,vcf.gz.tbi}"
+    - bams:
         type: file
-        description: Tabix index of the VCF
-        pattern: "*.vcf.gz.tbi"
+        description: BAM files and their indexes
+        pattern: "*.{bam,bai}"
+    - qc:
+        type: file
+        description: QC reports and software versions from the pipeline
+    - multiqc:
+        type: directory
+        description: MultiQC data folder
+    - reference:
+        type: file
+        description: Reference FASTA, index and dictionary
     - prompt:
         type: file
-        description: Plain-text question for the agent (UTF-8)
+        description: Plain-text request for the agent (UTF-8)
+    - template:
+        type: file
+        description: HTML report template
+        pattern: "*.html"
 output:
+  html:
+    - - meta:
+          type: map
+          description: Groovy Map with the run's id and scope
+      - "*.aiva.html":
+          type: file
+          description: The filled-in HTML report
+          pattern: "*.aiva.html"
   report:
     - - meta:
           type: map
-          description: Groovy Map containing sample information
+          description: Groovy Map with the run's id and scope
       - "*.aiva.md":
           type: file
-          description: The agent's answer in Markdown
+          description: The agent's short Markdown summary
           pattern: "*.aiva.md"
   versions_aiva_agent:
     - - ${task.process}:
