@@ -72,8 +72,8 @@ Depending on the options and samples provided, the pipeline can currently perfor
   - Filtering (`bcftools view` (default: filter by `PASS,.`)), normalisation (`bcftools norm`) and consensus calling (`bcftools isec`, default: called by at least 2 tools `-n+2`) on all vcfs and/or `bcftools concat` for germline vcfs
   - `Varlociraptor` for all vcfs
 - Variant filtering and annotation (`SnpEff`, `Ensembl VEP`, `BCFtools annotate`, `SnpSift`)
-- Variant interpretation with an LLM agent (`AIVA`)
 - Summarise and represent QC (`MultiQC`)
+- Interpretation of all results and a draft clinical report with an LLM agent, per patient and/or per cohort (`AIVA`)
 
 <p align="center">
     <img title="Sarek Workflow" src="docs/images/sarek_subway_animated.svg" width=60%>

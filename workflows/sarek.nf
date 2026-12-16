@@ -667,21 +667,19 @@ workflow SAREK {
     )
 
     //
-    // INTERPRETATION: AIVA, last, so it can read every output including MultiQC's
+    // INTERPRETATION: AIVA, last, so it can read every output including MultiQC's; runs only with --tools aiva
     //
-    if (tools && 'aiva' in tools) {
-        VCF_INTERPRET_AIVA(
-            aiva_vcfs,
-            aiva_alignments,
-            ch_multiqc_files.flatten().collect().ifEmpty([]),
-            MULTIQC.out.data.map { _meta, data -> data }.collect().ifEmpty([]),
-            fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect().ifEmpty([]),
-            aiva_scopes,
-            aiva_prompt_file,
-            aiva_report_template,
-            aiva_prompts,
-        )
-    }
+    VCF_INTERPRET_AIVA(
+        aiva_vcfs.filter { _meta, _vcf, _tbi -> 'aiva' in (tools ?: []) },
+        aiva_alignments,
+        ch_multiqc_files.flatten().collect().ifEmpty([]),
+        MULTIQC.out.data.map { _meta, data -> data }.collect().ifEmpty([]),
+        fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect().ifEmpty([]),
+        aiva_scopes,
+        aiva_prompt_file,
+        aiva_report_template,
+        aiva_prompts,
+    )
 
     emit:
     multiqc_report  = MULTIQC.out.report.map { _meta, report -> [report] }.toList() // channel: /path/to/multiqc_report.html
