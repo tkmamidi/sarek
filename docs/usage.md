@@ -1523,21 +1523,30 @@ AIVA's bash tool works in the same folder, so it can read any of these files dir
 
 ### Prompts and report template
 
-The default prompts ask for a clinical interpretation per patient ([`assets/aiva/patient_prompt.txt`](../assets/aiva/patient_prompt.txt)) and a summary of recurrent findings for the cohort ([`assets/aiva/cohort_prompt.txt`](../assets/aiva/cohort_prompt.txt)). Neither assumes a phenotype. To replace the prompt for every run, pass `--aiva_prompt_file`. To give each patient their own clinical context, such as HPO terms, pass a CSV with `--aiva_prompts`:
+The default prompts ask for a clinical interpretation per patient ([`assets/aiva/patient_prompt.txt`](../assets/aiva/patient_prompt.txt)) and a summary of recurrent findings for the cohort ([`assets/aiva/cohort_prompt.txt`](../assets/aiva/cohort_prompt.txt)). To change what AIVA does in every run, pass your own prompt with `--aiva_prompt_file`.
+
+To give each patient their clinical information, pass a CSV with `--aiva_prompts`. Each row points to a text file for one patient, with clinical notes, HPO terms and family history, and the details for the report header (name, date of birth, sex, MRN, specimen dates, ordering provider, indication):
 
 ```csv title="aiva_prompts.csv"
 id,prompt_file
-patient1,prompts/patient1.txt
-cohort,prompts/cohort.txt
+patient1,clinical/patient1.txt
+cohort,clinical/cohort.txt
 ```
 
-`id` is the patient ID from the input samplesheet, or `cohort` for the cohort run. Runs without a row use `--aiva_prompt_file` or the default.
+```text title="clinical/patient1.txt"
+4-year-old girl with developmental delay, seizures from 8 months and microcephaly.
+HPO: HP:0001263, HP:0001250, HP:0000252
+Family history: parents unaffected, no consanguinity.
+Name: Jane Doe. DOB: 2022-03-14. MRN: 123456. Ordering provider: Dr A. Smith, Children's Hospital.
+```
+
+`id` is the patient ID from the input samplesheet, or `cohort` for the cohort run. The file is added to the end of the prompt, so it only needs the patient's information, not instructions. Patients without a row get the prompt alone, and AIVA does not assume a phenotype for them.
 
 AIVA fills in an HTML template laid out like a clinical genomic report: laboratory header, patient and specimen details, result summary, primary findings (germline or somatic, whichever the run is), interpretation, structural and copy-number variants, variants of uncertain significance, secondary findings, recommendations, test performance, methodology, limitations, classification definitions and sign-off. The cohort template follows the same layout with findings by patient and recurrent variants. The defaults are [`assets/aiva/patient_report_template.html`](../assets/aiva/patient_report_template.html) and [`assets/aiva/cohort_report_template.html`](../assets/aiva/cohort_report_template.html).
 
 To make it your laboratory's report, copy a template and replace the text in `[square brackets]`: laboratory name, address, accreditation numbers, logo, test name, wet-lab methods, acceptance thresholds, policies and sign-off. AIVA leaves bracketed text as written. Then pass the file with `--aiva_report_template`. You can also change the layout, styling or sections; HTML comments starting with `AIVA:` tell the agent what goes in each section.
 
-Patient details such as name, date of birth, MRN, ordering provider and indication come only from the prompt, so pass them per patient with `--aiva_prompts`. AIVA writes "Not provided" for any it was not given.
+Patient details such as name, date of birth, MRN, ordering provider and indication come only from the clinical information file given with `--aiva_prompts`. AIVA writes "Not provided" for any it was not given.
 
 ### Before you run it
 

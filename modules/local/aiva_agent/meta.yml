@@ -46,6 +46,9 @@ input:
     - prompt:
         type: file
         description: Plain-text request for the agent (UTF-8)
+    - clinical:
+        type: file
+        description: Optional clinical information for this patient or cohort (notes, HPO terms, demographics), added to the prompt
     - template:
         type: file
         description: HTML report template

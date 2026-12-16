@@ -10,7 +10,7 @@ process AIVA_AGENT {
     container "docker.io/mhspl/aiva-agent:1.0.2"
 
     input:
-    tuple val(meta), val(vcf_spec), val(bam_spec), val(manifest), path(vcfs, stageAs: 'vcf/*'), path(bams, stageAs: 'bam/*'), path(qc, stageAs: 'qc/files/?/*'), path(multiqc, stageAs: 'qc/multiqc/*'), path(reference, stageAs: 'reference/*'), path(prompt, stageAs: 'aiva_prompt.txt'), path(template, stageAs: 'report_template.html')
+    tuple val(meta), val(vcf_spec), val(bam_spec), val(manifest), path(vcfs, stageAs: 'vcf/*'), path(bams, stageAs: 'bam/*'), path(qc, stageAs: 'qc/files/?/*'), path(multiqc, stageAs: 'qc/multiqc/*'), path(reference, stageAs: 'reference/*'), path(prompt, stageAs: 'aiva_prompt.txt'), path(clinical, stageAs: 'clinical_information.txt'), path(template, stageAs: 'report_template.html')
 
     output:
     tuple val(meta), path("*.aiva.html"), emit: html
@@ -37,6 +37,9 @@ process AIVA_AGENT {
     END_OF_MANIFEST
 
     cp aiva_prompt.txt prompt.txt
+    if [ -f clinical_information.txt ]; then
+        { echo; echo "## Clinical information for ${meta.id}"; echo; cat clinical_information.txt; } >> prompt.txt
+    fi
     cat <<'END_OF_CONTEXT' >> prompt.txt
 
     ## Where your inputs are

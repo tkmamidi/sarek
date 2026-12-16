@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://raw.githubusercontent.com/nf-core/sarek/master/assets/schema_aiva_prompts.json",
     "title": "nf-core/sarek - per-sample AIVA prompts",
-    "description": "One prompt file per patient, or for the cohort, for --tools aiva",
+    "description": "Clinical information per patient, or for the cohort, for --tools aiva",
     "type": "array",
     "items": {
         "type": "object",
@@ -17,7 +17,7 @@
                 "type": "string",
                 "format": "file-path",
                 "exists": true,
-                "errorMessage": "prompt_file must point to an existing UTF-8 text file"
+                "errorMessage": "prompt_file must point to an existing UTF-8 text file with the clinical information"
             }
         },
         "required": ["id", "prompt_file"]

@@ -6,15 +6,15 @@ include { AIVA_AGENT } from '../../../modules/local/aiva_agent'
 
 workflow VCF_INTERPRET_AIVA {
     take:
-    vcf_ann         // channel: [ val(meta), vcf.gz, vcf.gz.tbi ] annotated VCFs
-    alignments      // channel: [ val(meta), bam, bai ] (may be empty)
-    qc_files        // channel: value, list of QC reports and software versions (may be empty)
-    multiqc_data    // channel: value, list holding MultiQC's data folder (may be empty)
-    reference       // channel: value, list of [ fasta, fai, dict ]
-    scopes          // list: 'patient' and/or 'cohort'
-    prompt_file     // file or null: prompt for every run, overriding the per-scope default
+    vcf_ann // channel: [ val(meta), vcf.gz, vcf.gz.tbi ] annotated VCFs
+    alignments // channel: [ val(meta), bam, bai ] (may be empty)
+    qc_files // channel: value, list of QC reports and software versions (may be empty)
+    multiqc_data // channel: value, list holding MultiQC's data folder (may be empty)
+    reference // channel: value, list of [ fasta, fai, dict ]
+    scopes // list: 'patient' and/or 'cohort'
+    prompt_file // file or null: prompt for every run, overriding the per-scope default
     report_template // file or null: HTML template for every run, overriding the per-scope default
-    prompts         // map: patient id (or 'cohort') -> prompt file
+    prompts // map: patient id (or 'cohort') -> clinical information file, added to the prompt
 
     main:
     // One VCF per original call set: when several annotators ran, keep the most fully annotated
@@ -24,30 +24,12 @@ workflow VCF_INTERPRET_AIVA {
         .map { _key, entries -> entries.max { entry -> annotationRank(entry[1]) } }
 
     vcf_keyed = vcf_best.flatMap { meta, vcf, tbi ->
-        def record = [
-            kind: 'vcf',
-            alias: aivaAlias(meta.file_name ?: vcf.simpleName),
-            patient: meta.patient ?: '',
-            sample: meta.sample ?: meta.id,
-            status: sampleStatus(meta),
-            caller: meta.variantcaller ?: '',
-            type: variantType(meta.variantcaller),
-            files: [vcf, tbi],
-        ]
+        def record = fileRecord('vcf', meta, meta.file_name ?: vcf.simpleName, [vcf, tbi])
         scopeKeys(meta, scopes).collect { key -> [key, record] }
     }
 
     bam_keyed = alignments.flatMap { meta, bam, bai ->
-        def record = [
-            kind: 'bam',
-            alias: aivaAlias(meta.id),
-            patient: meta.patient ?: '',
-            sample: meta.sample ?: meta.id,
-            status: sampleStatus(meta),
-            caller: '',
-            type: 'alignment',
-            files: [bam, bai],
-        ]
+        def record = fileRecord('bam', meta, meta.id, [bam, bai])
         scopeKeys(meta, scopes).collect { key -> [key, record] }
     }
 
@@ -61,17 +43,15 @@ workflow VCF_INTERPRET_AIVA {
         .map { key, records, qc, multiqc, reference_files ->
             def scope = key[0]
             def id = key[1]
-            def sorted = uniqueAliases(records.toSorted { a, b -> a.kind <=> b.kind ?: a.alias <=> b.alias })
+            def sorted = records.toSorted { a, b -> a.kind <=> b.kind ?: a.alias <=> b.alias }
             def vcfs = sorted.findAll { record -> record.kind == 'vcf' }
             def bams = sorted.findAll { record -> record.kind == 'bam' }
-            def vcf_spec = vcfs.collect { record -> "${record.alias}=vcf/${record.files[0].name}" }.join(',')
-            def bam_spec = bams.collect { record -> "${record.alias}=bam/${record.files[0].name}" }.join(',')
-            def prompt = prompts[id] ?: prompt_file ?: file("${projectDir}/assets/aiva/${scope}_prompt.txt", checkIfExists: true)
+            def prompt = prompt_file ?: file("${projectDir}/assets/aiva/${scope}_prompt.txt", checkIfExists: true)
             def template = report_template ?: file("${projectDir}/assets/aiva/${scope}_report_template.html", checkIfExists: true)
             [
                 [id: id, scope: scope],
-                vcf_spec,
-                bam_spec,
+                aivaSpec(vcfs),
+                aivaSpec(bams),
                 manifestText(sorted),
                 vcfs.collect { record -> record.files }.flatten(),
                 bams.collect { record -> record.files }.flatten(),
@@ -79,6 +59,7 @@ workflow VCF_INTERPRET_AIVA {
                 multiqc,
                 reference_files,
                 prompt,
+                prompts[id] ?: [],
                 template,
             ]
         }
@@ -86,7 +67,7 @@ workflow VCF_INTERPRET_AIVA {
     AIVA_AGENT(aiva_input)
 
     emit:
-    html   = AIVA_AGENT.out.html   // channel: [ val(meta), *.aiva.html ]
+    html = AIVA_AGENT.out.html // channel: [ val(meta), *.aiva.html ]
     report = AIVA_AGENT.out.report // channel: [ val(meta), *.aiva.md ]
 }
 
@@ -96,20 +77,29 @@ def annotationRank(vcf) {
     return (name.contains('_VEP') ? 2 : 0) + (name.contains('_snpEff') ? 1 : 0)
 }
 
+// One file AIVA reads, with what the manifest says about it
+def fileRecord(kind, meta, name, files) {
+    return [
+        kind: kind,
+        alias: aivaAlias(name),
+        patient: meta.patient ?: '',
+        sample: meta.sample ?: meta.id,
+        status: sampleStatus(meta),
+        caller: kind == 'vcf' ? (meta.variantcaller ?: '') : '',
+        type: kind == 'vcf' ? variantType(meta.variantcaller) : 'alignment',
+        files: files,
+    ]
+}
+
+// AIVA's --vcf or --bam value: alias=path pairs separated by commas
+def aivaSpec(records) {
+    return records.collect { record -> "${record.alias}=${record.kind}/${record.files[0].name}" }.join(',')
+}
+
 // AIVA aliases must be identifiers: letters, digits and underscores, not starting with a digit
 def aivaAlias(name) {
     def alias = name.toString().replaceAll(/\.vcf$/, '').replaceAll(/[^A-Za-z0-9_]/, '_')
     return alias ==~ /^[A-Za-z].*/ ? alias : "s_${alias}"
-}
-
-// Suffix repeated aliases so every view name is unique
-def uniqueAliases(records) {
-    def seen = [:]
-    return records.collect { record ->
-        def key = "${record.kind}:${record.alias}"
-        seen[key] = (seen[key] ?: 0) + 1
-        seen[key] == 1 ? record : record + [alias: "${record.alias}_${seen[key]}"]
-    }
 }
 
 // Which runs a file belongs to: its patient's and/or the cohort's. Files without a patient (joint calling) go to the cohort only.
