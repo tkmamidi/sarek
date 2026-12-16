@@ -10,7 +10,10 @@ process AIVA_AGENT {
     container "docker.io/mhspl/aiva-agent:1.0.2"
 
     input:
-    tuple val(meta), val(vcf_spec), val(bam_spec), val(manifest), path(vcfs, stageAs: 'vcf/*'), path(bams, stageAs: 'bam/*'), path(qc, stageAs: 'qc/files/?/*'), path(multiqc, stageAs: 'qc/multiqc/*'), path(reference, stageAs: 'reference/*'), path(prompt, stageAs: 'aiva_prompt.txt'), path(clinical, stageAs: 'clinical_information.txt'), path(template, stageAs: 'report_template.html')
+    tuple val(meta), val(vcf_spec), val(bam_spec), val(manifest), path(vcfs, stageAs: 'vcf/*'), path(bams, stageAs: 'bam/*'), path(prompt, stageAs: 'aiva_prompt.txt'), path(clinical, stageAs: 'clinical_information.txt'), path(template, stageAs: 'report_template.html')
+    path(qc, stageAs: 'qc/files/?/*')
+    path(multiqc, stageAs: 'qc/multiqc/*')
+    path(reference, stageAs: 'reference/*')
 
     output:
     tuple val(meta), path("*.aiva.html"), emit: html
