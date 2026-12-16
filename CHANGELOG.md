@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | `--varnet_resources`       | Added  |
 | `--deepsomatic_ffpe`       | Added  |
 | `--vep_loftee_gerp_bigwig` | Added  |
+| `--aiva_base_url`          | Added  |
+| `--aiva_max_turns`         | Added  |
+| `--aiva_model`             | Added  |
+| `--aiva_prompt_file`       | Added  |
+| `--aiva_prompts`           | Added  |
+| `--aiva_report_template`   | Added  |
+| `--aiva_scope`             | Added  |
 
 ### Developer section
 
