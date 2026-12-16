@@ -924,10 +924,11 @@
                 },
                 "aiva_max_turns": {
                     "type": "integer",
-                    "default": 25,
+                    "default": 100,
                     "minimum": 1,
                     "fa_icon": "fas fa-redo",
-                    "description": "Maximum agent turns per AIVA run."
+                    "description": "Maximum agent turns per AIVA run.",
+                    "help_text": "Applies to the main agent and to its variant classifier. One turn can make several tool calls."
                 },
                 "aiva_prompt_file": {
                     "type": "string",

@@ -682,6 +682,13 @@ workflow SAREK {
             aiva_report_template,
             aiva_prompts,
         )
+
+        if ('versions' !in skip_tools) {
+            VCF_INTERPRET_AIVA.out.versions
+                .unique()
+                .map { process, tool, version -> "${process.tokenize(':').last()}:\n  ${tool}: ${version}" }
+                .collectFile(storeDir: "${params.outdir}/pipeline_info", name: 'nf_core_sarek_aiva_versions.yml', sort: true, newLine: true)
+        }
     }
 
     emit:

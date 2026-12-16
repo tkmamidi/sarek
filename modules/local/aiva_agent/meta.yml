@@ -78,17 +78,6 @@ output:
       - "aiva_agent --version | sed 's/^aiva_agent //'":
           type: eval
           description: The expression to obtain the version of the tool
-topics:
-  versions:
-    - - ${task.process}:
-          type: string
-          description: The process the versions were collected from
-      - aiva_agent:
-          type: string
-          description: The tool name
-      - "aiva_agent --version | sed 's/^aiva_agent //'":
-          type: eval
-          description: The expression to obtain the version of the tool
 authors:
   - "@tkmamidi"
 maintainers:

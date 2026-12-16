@@ -16,7 +16,8 @@ process AIVA_AGENT {
     output:
     tuple val(meta), path("*.aiva.html"), emit: html
     tuple val(meta), path("*.aiva.md"), emit: report
-    tuple val("${task.process}"), val('aiva_agent'), eval("aiva_agent --version | sed 's/^aiva_agent //'"), topic: versions, emit: versions_aiva_agent
+    // Not on the versions topic, which would make MultiQC wait for AIVA
+    tuple val("${task.process}"), val('aiva_agent'), eval("aiva_agent --version | sed 's/^aiva_agent //'"), emit: versions_aiva_agent
 
     when:
     task.ext.when == null || task.ext.when
