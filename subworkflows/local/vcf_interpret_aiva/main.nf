@@ -64,6 +64,7 @@ workflow VCF_INTERPRET_AIVA {
     emit:
     html = AIVA_AGENT.out.html // channel: [ val(meta), *.aiva.html ]
     report = AIVA_AGENT.out.report // channel: [ val(meta), *.aiva.md ]
+    versions = AIVA_AGENT.out.versions_aiva_agent // channel: [ process, tool, version ]
 }
 
 // One file AIVA reads, with what the manifest says about it
