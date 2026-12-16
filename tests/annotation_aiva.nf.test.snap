@@ -1,4 +1,45 @@
 {
+    "-profile test --tools bcfann,aiva --aiva_scope patient,cohort -stub": {
+        "content": [
+            4,
+            {
+                "BCFTOOLS_ANNOTATE": {
+                    "bcftools": "1.23.1"
+                }
+            },
+            [
+                "annotation",
+                "annotation/test",
+                "annotation/test/test_BCF.ann.vcf.gz",
+                "annotation/test/test_BCF.ann.vcf.gz.tbi",
+                "csv",
+                "interpretation",
+                "interpretation/aiva",
+                "interpretation/aiva/cohort",
+                "interpretation/aiva/cohort/cohort.aiva.html",
+                "interpretation/aiva/cohort/cohort.aiva.md",
+                "interpretation/aiva/patient",
+                "interpretation/aiva/patient/test",
+                "interpretation/aiva/patient/test/test.aiva.html",
+                "interpretation/aiva/patient/test/test.aiva.md",
+                "multiqc",
+                "multiqc/index.json",
+                "multiqc/multiqc_data",
+                "multiqc/multiqc_data/.stub",
+                "multiqc/multiqc_plots",
+                "multiqc/multiqc_plots/.stub",
+                "multiqc/multiqc_report.html",
+                "pipeline_info",
+                "pipeline_info/nf_core_sarek_software_mqc_versions.yml"
+            ],
+            "No warnings"
+        ],
+        "meta": {
+            "nf-test": "0.9.3",
+            "nextflow": "26.10.8"
+        },
+        "timestamp": "2026-12-15T19:13:34.797605186"
+    },
     "Fails with profile test --tools aiva and no annotator": {
         "content": [
             [
@@ -23,9 +64,6 @@
         "content": [
             3,
             {
-                "AIVA_AGENT": {
-                    "aiva_agent": "1.0.2"
-                },
                 "BCFTOOLS_ANNOTATE": {
                     "bcftools": "1.23.1"
                 }
@@ -38,8 +76,10 @@
                 "csv",
                 "interpretation",
                 "interpretation/aiva",
-                "interpretation/aiva/test",
-                "interpretation/aiva/test/test_BCF.ann.aiva.md",
+                "interpretation/aiva/patient",
+                "interpretation/aiva/patient/test",
+                "interpretation/aiva/patient/test/test.aiva.html",
+                "interpretation/aiva/patient/test/test.aiva.md",
                 "multiqc",
                 "multiqc/index.json",
                 "multiqc/multiqc_data",
@@ -56,6 +96,6 @@
             "nf-test": "0.9.3",
             "nextflow": "26.10.8"
         },
-        "timestamp": "2026-12-15T17:31:56.290608974"
+        "timestamp": "2026-12-15T19:12:59.964990467"
     }
 }

@@ -16,6 +16,16 @@ nextflow_pipeline {
             stub: true
         ],
         [
+            name: "-profile test --tools bcfann,aiva --aiva_scope patient,cohort -stub",
+            params: [
+                input: "${projectDir}/tests/csv/3.0/vcf_single.csv",
+                step: 'annotate',
+                tools: 'bcfann,aiva',
+                aiva_scope: 'patient,cohort'
+            ],
+            stub: true
+        ],
+        [
             name: "Fails with profile test --tools aiva and no annotator",
             params: [
                 input: "${projectDir}/tests/csv/3.0/vcf_single.csv",
