@@ -936,7 +936,7 @@
                     "mimetype": "text/plain",
                     "fa_icon": "fas fa-file-alt",
                     "description": "Prompt for every AIVA run, replacing the default for its scope.",
-                    "help_text": "Defaults to `assets/aiva/patient_prompt.txt` or `assets/aiva/cohort_prompt.txt`. Sarek adds a short note telling AIVA where its input files are, so the prompt only needs to say what to analyse."
+                    "help_text": "Defaults to `assets/aiva/patient_prompt.txt` or `assets/aiva/cohort_prompt.txt`. It sets what AIVA analyses for every run; per-patient clinical information from `--aiva_prompts` is added after it. Sarek also adds a short note telling AIVA where its input files are."
                 },
                 "aiva_prompts": {
                     "type": "string",
@@ -946,8 +946,8 @@
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
                     "fa_icon": "fas fa-file-csv",
-                    "description": "CSV with columns `id,prompt_file` giving a prompt per patient, or for the cohort.",
-                    "help_text": "`id` is the patient ID from the input samplesheet, or `cohort` for the cohort run. Runs without a row use `--aiva_prompt_file` or the default. Use this to pass each patient's phenotype or HPO terms."
+                    "description": "CSV with columns `id,prompt_file` giving clinical information per patient, or for the cohort, added to the prompt.",
+                    "help_text": "`id` is the patient ID from the input samplesheet, or `cohort` for the cohort run. Each file holds that patient's clinical notes, HPO terms and report details (name, date of birth, MRN, ordering provider, indication). It is added to the prompt (the default or `--aiva_prompt_file`), so it does not need to repeat the instructions."
                 },
                 "aiva_report_template": {
                     "type": "string",

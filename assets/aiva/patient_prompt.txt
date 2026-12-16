@@ -4,4 +4,4 @@ Report the variants most likely to be clinically relevant, small variants and st
 
 Check the QC results and say where data quality limits the interpretation, for example low coverage over a reported gene or a sample that fails QC.
 
-No phenotype was supplied. Do not assume one; say where a phenotype would change the interpretation.
+Use the clinical information for this patient, if it follows below, to prioritise and interpret variants: phenotype, HPO terms and family history. If none follows, do not assume a phenotype; say where one would change the interpretation.
