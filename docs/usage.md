@@ -1495,7 +1495,7 @@ nextflow run nf-core/sarek \
     --outdir results
 ```
 
-The API key is read only from the Nextflow secret `AIVA_LLM_API_KEY`, so it never appears in the task scripts or the work directory. Sarek stops at launch when `aiva` is requested and the secret is not set. Any OpenAI-compatible provider works, including OpenAI, Anthropic (`https://api.anthropic.com/v1`), xAI, Together, Fireworks and OpenRouter. `--aiva_model` and `--aiva_base_url` name the model and the endpoint.
+The API key is read only from the Nextflow secret `AIVA_LLM_API_KEY`, so it never appears in the task scripts or the work directory. Sarek passes the Sentieon licence the same way. `nextflow secrets set` keeps the key in `$HOME/.nextflow/secrets/store.json`, readable only by your user account but not encrypted. On Seqera Platform, add it as a pipeline secret with the same name. Sarek stops at launch when `aiva` is requested and the secret is not set. Any OpenAI-compatible provider works, including OpenAI, Anthropic (`https://api.anthropic.com/v1`), xAI, Together, Fireworks and OpenRouter. `--aiva_model` and `--aiva_base_url` name the model and the endpoint.
 
 ### What AIVA can do
 
@@ -1609,7 +1609,7 @@ AIVA cannot ask questions, so check these before the run:
 
 ### Before you run it
 
-- **Data leaves your infrastructure.** The agent sends variants, coverage summaries and your prompt to the model provider you configure. It also queries public services: NCBI (PubMed, PubMed Central, PubTator), ClinicalTrials.gov, Ensembl REST, MyVariant.info, gnomAD, CIViC, a SpliceAI service and web search. Check that this is allowed for your data before running it on patient samples.
+- **Use a zero data retention API key, at your own risk.** AIVA does not send whole VCF or BAM files to the model provider. It queries them locally and sends the provider the prompt, the clinical information, and the variant records and evidence it looks up. The clinical information file is sent as written, including any patient identifiers in it. Use an API key with zero data retention (ZDR) from your provider, under an agreement that covers patient data where your rules require one, such as a HIPAA business associate agreement, or leave identifiers out of the clinical information. AIVA also queries public services: NCBI (PubMed, PubMed Central, PubTator), ClinicalTrials.gov, Ensembl REST, MyVariant.info, gnomAD, CIViC, a SpliceAI service and web search. You run AIVA at your own risk: check that this is allowed for your data before running it on patient samples.
 - **Network access.** The AIVA task needs outbound HTTPS to the model provider and to those services. Many HPC compute nodes have none. Behind a proxy, set `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` for the task.
 - **Containers.** The task uses the `mhspl/aiva-agent` image. Apptainer and Singularity pull it from Docker Hub. The image also runs on hosts whose glibc is too old for the pip package.
 - **Results are not deterministic.** The same input can give a different report on another run. Treat the report as decision support for a qualified reviewer, not as a result.

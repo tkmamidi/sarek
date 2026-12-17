@@ -262,6 +262,7 @@ def validateInputParameters(vep_loftee, vep_loftee_gerp_bigwig, tools) {
     parabricksMutectcallerIgnoredParams(tools)
     aivaNeedsAnnotation(tools)
     aivaNeedsApiKey(tools)
+    aivaDataNotice(tools)
     noIntervalsWithIntervals()
     intervalsMatchReference()
     lofteeGerpRequiresLoftee(vep_loftee, vep_loftee_gerp_bigwig)
@@ -377,6 +378,13 @@ def annotationTools() {
 def aivaNeedsAnnotation(tools) {
     if ('aiva' in tools && !annotationTools().any { tool -> tool in tools }) {
         error("`--tools aiva` needs an annotated VCF. Add an annotator to --tools, for example `--tools vep,aiva`.")
+    }
+}
+
+// Shown at launch because the docs are easy to miss
+def aivaDataNotice(tools) {
+    if ('aiva' in tools) {
+        log.info("AIVA sends the prompt, the clinical information and the variant records it queries to your LLM provider, not whole VCF or BAM files. Use an API key with zero data retention. You run AIVA at your own risk.")
     }
 }
 
