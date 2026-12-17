@@ -1,0 +1,524 @@
+<!doctype html>
+<!--
+    nf-core/sarek AIVA cohort report template
+
+    AIVA fills this file in and writes the result as cohort.aiva.html.
+
+    For the laboratory, edit once:
+    - Text in [square brackets] is your laboratory's own wording: name, address, accreditation numbers,
+      logo, wet-lab methods, policies and sign-off. Replace it with your own and AIVA leaves it as written.
+    - Change the layout, styling and sections as you like. Keep or rewrite the AIVA comments: they tell the agent what goes where.
+
+    Rules for AIVA:
+    - Replace every {{placeholder}}. Leave text in [square brackets] exactly as written. Remove all HTML comments from the output.
+    - Cohort and study details (name, project, requester) come only from the prompt. When the prompt does not give one, write "Not provided".
+    - Take every number (coverage, counts, frequencies) from the files you were given. Never estimate or recompute one.
+    - For coverage, copy the mean from the sample's mosdepth summary.txt in qc/ (the total_region row when present, else total) and name the file.
+    - Every section stays; when it has nothing to report, write "None identified." or "Not available", and say which input was missing.
+    - Keep tables within the page width: six columns at most, short cell text.
+    - Keep the output one self-contained HTML file: no external scripts, fonts or images.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cohort genomic summary: {{cohort_name}}</title>
+    <style>
+      :root {
+        --ink: #1a1f2b;
+        --muted: #5a6272;
+        --line: #c9cfd8;
+        --soft: #f2f4f7;
+        --brand: #1f4e79;
+        --positive: #b3261e;
+        --positive-bg: #fbeaea;
+        --negative: #1e7a46;
+        --negative-bg: #e8f5ee;
+        --inconclusive: #9a6700;
+        --inconclusive-bg: #fff5e0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        background: #e6e9ee;
+      }
+      body {
+        margin: 0;
+        font:
+          10.5pt/1.45 "Segoe UI",
+          Arial,
+          Helvetica,
+          sans-serif;
+        color: var(--ink);
+      }
+      .page {
+        width: 8.5in;
+        min-height: 11in;
+        margin: 24px auto;
+        padding: 0.6in 0.65in 0.7in;
+        background: #fff;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+      }
+      .lab-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        padding-bottom: 10px;
+        border-bottom: 3px solid var(--brand);
+      }
+      .lab-id {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .logo {
+        width: 64px;
+        height: 64px;
+        border: 1px dashed var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 8pt;
+        color: var(--muted);
+        text-align: center;
+      }
+      .lab-name {
+        font-size: 13pt;
+        font-weight: 700;
+        color: var(--brand);
+      }
+      .lab-detail {
+        font-size: 8.5pt;
+        color: var(--muted);
+      }
+      .report-title {
+        text-align: right;
+        flex-shrink: 0;
+      }
+      .report-title h1 {
+        margin: 0;
+        white-space: nowrap;
+        font-size: 15pt;
+        color: var(--brand);
+      }
+      .report-title .test-name {
+        font-size: 10pt;
+        font-weight: 600;
+      }
+      .status {
+        display: inline-block;
+        margin-top: 4px;
+        padding: 2px 8px;
+        border: 1px solid var(--inconclusive);
+        color: var(--inconclusive);
+        font-size: 8.5pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .demographics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border: 1px solid var(--line);
+        margin: 14px 0 12px;
+      }
+      .demographics > div {
+        padding: 8px 10px;
+        border-right: 1px solid var(--line);
+      }
+      .demographics > div:last-child {
+        border-right: none;
+      }
+      .demographics h3 {
+        margin: 0 0 4px;
+        font-size: 8pt;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      dl {
+        margin: 0;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: 8px;
+        row-gap: 1px;
+        font-size: 9pt;
+      }
+      dt {
+        color: var(--muted);
+      }
+      dd {
+        margin: 0;
+        font-weight: 600;
+      }
+      .indication {
+        font-size: 9.5pt;
+        margin-bottom: 12px;
+      }
+      .indication strong {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .result {
+        border: 2px solid var(--inconclusive);
+        background: var(--inconclusive-bg);
+        padding: 10px 14px;
+        margin: 0 0 16px;
+      }
+      .result.positive {
+        border-color: var(--positive);
+        background: var(--positive-bg);
+      }
+      .result.negative {
+        border-color: var(--negative);
+        background: var(--negative-bg);
+      }
+      .result .call {
+        font-size: 13pt;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: var(--inconclusive);
+      }
+      .result.positive .call {
+        color: var(--positive);
+      }
+      .result.negative .call {
+        color: var(--negative);
+      }
+      .result p {
+        margin: 4px 0 0;
+      }
+      section {
+        margin: 0 0 14px;
+      }
+      h2 {
+        margin: 0 0 6px;
+        padding: 4px 8px;
+        font-size: 10.5pt;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #fff;
+        background: var(--brand);
+      }
+      h4 {
+        margin: 8px 0 2px;
+        font-size: 10pt;
+      }
+      p {
+        margin: 4px 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 9pt;
+        margin: 4px 0 6px;
+      }
+      th,
+      td {
+        overflow-wrap: anywhere;
+        text-align: left;
+        vertical-align: top;
+        padding: 4px 6px;
+        border: 1px solid var(--line);
+      }
+      th {
+        background: var(--soft);
+        font-weight: 600;
+      }
+      .mono {
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 8.5pt;
+      }
+      .small {
+        font-size: 8.5pt;
+        color: var(--muted);
+      }
+      .definitions td:first-child {
+        width: 22%;
+        font-weight: 600;
+      }
+      .signoff {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        margin-top: 18px;
+        font-size: 9pt;
+      }
+      .signline {
+        border-top: 1px solid var(--ink);
+        padding-top: 3px;
+        margin-top: 28px;
+      }
+      .ai-notice {
+        border: 1px solid var(--line);
+        background: var(--soft);
+        padding: 8px 10px;
+        font-size: 8.5pt;
+        margin-top: 14px;
+      }
+      .page-footer {
+        margin-top: 16px;
+        padding-top: 6px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        font-size: 8pt;
+        color: var(--muted);
+      }
+      @page {
+        size: letter;
+        margin: 0.5in 0.55in 0.6in;
+        @bottom-left {
+          content: "Cohort report · {{cohort_name}}";
+          font:
+            7.5pt Arial,
+            sans-serif;
+          color: #5a6272;
+        }
+        @bottom-right {
+          content: "Page " counter(page) " of " counter(pages);
+          font:
+            7.5pt Arial,
+            sans-serif;
+          color: #5a6272;
+        }
+      }
+      @media print {
+        html {
+          background: #fff;
+        }
+        .page {
+          width: auto;
+          min-height: 0;
+          margin: 0;
+          padding: 0;
+          box-shadow: none;
+        }
+        .page-footer {
+          display: none;
+        }
+        h2,
+        h4 {
+          break-after: avoid;
+        }
+        tr,
+        .result,
+        .signoff {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="lab-header">
+        <div class="lab-id">
+          <div class="logo">[Lab logo]</div>
+          <div>
+            <div class="lab-name">[Laboratory name]</div>
+            <div class="lab-detail">[Street address, City, State ZIP] · [Phone] · [Email]</div>
+            <div class="lab-detail">CLIA [number] · CAP [number] · Laboratory Director: [Name, credentials]</div>
+          </div>
+        </div>
+        <div class="report-title">
+          <h1>Cohort Genomic Summary</h1>
+          <div class="test-name">[Test name, e.g. Whole genome sequencing]</div>
+          <!-- AIVA: write "Preliminary: AI-drafted, pending review". -->
+          <div class="status">{{report_status}}</div>
+        </div>
+      </header>
+
+      <div class="demographics">
+        <div>
+          <h3>Cohort</h3>
+          <dl>
+            <dt>Name</dt>
+            <dd>{{cohort_name}}</dd>
+            <dt>Project</dt>
+            <dd>{{project_id}}</dd>
+            <dt>Requested by</dt>
+            <dd>{{requested_by}}</dd>
+          </dl>
+        </div>
+        <div>
+          <h3>Samples</h3>
+          <dl>
+            <dt>Patients</dt>
+            <dd>{{patient_count}}</dd>
+            <dt>Samples</dt>
+            <dd>{{sample_count}}</dd>
+            <dt>Tumor / normal</dt>
+            <dd>{{tumor_normal_counts}}</dd>
+          </dl>
+        </div>
+        <div>
+          <h3>Analysis</h3>
+          <dl>
+            <dt>Reference</dt>
+            <dd>{{reference_genome}}</dd>
+            <dt>Pipeline</dt>
+            <dd>{{pipeline_version}}</dd>
+            <dt>Report date</dt>
+            <dd>{{report_date}}</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="indication"><strong>Purpose of analysis:</strong> {{purpose}}</div>
+
+      <!-- AIVA: set {{result_class}} to positive when clinically relevant findings were identified in any patient,
+                 negative when none were, and inconclusive when QC or missing data prevents a conclusion. {{result_call}} is
+                 a short headline such as "Recurrent findings in 4 of 20 patients". Then two or three sentences. -->
+      <div class="result {{result_class}}">
+        <div class="call">{{result_call}}</div>
+        <p>{{result_summary}}</p>
+      </div>
+
+      <section id="patients">
+        <h2>Findings by patient</h2>
+        <!-- AIVA: one row per patient, in samplesheet order. Result is Positive, Negative or Inconclusive. -->
+        <table>
+          <thead>
+            <tr>
+              <th>Patient</th>
+              <th>Samples</th>
+              <th>Result</th>
+              <th>Key finding</th>
+              <th>Classification</th>
+              <th>QC</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{patient_rows}}
+          </tbody>
+        </table>
+      </section>
+
+      <section id="recurrent">
+        <h2>Recurrent genes and variants</h2>
+        <!-- AIVA: genes or variants seen in more than one patient, most frequent first, small variants and SVs/CNVs alike. -->
+        <table>
+          <thead>
+            <tr>
+              <th>Gene</th>
+              <th>Variant or event</th>
+              <th>Type</th>
+              <th>Patients</th>
+              <th>Consequence</th>
+              <th>Classification</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{recurrent_rows}}
+          </tbody>
+        </table>
+        {{recurrent_comments}}
+      </section>
+
+      <section id="interpretation">
+        <h2>Interpretation</h2>
+        <!-- AIVA: short paragraphs on the most important findings and patterns, with the evidence behind them.
+                     Cite sources as [n] matching the References section. -->
+        {{interpretation}}
+      </section>
+
+      <section id="qc">
+        <h2>Test performance</h2>
+        <!-- AIVA: one row per sample. Status is Pass or Review against the laboratory thresholds stated below
+                     (or, when none are stated, say that thresholds were not provided). Name the source file under the table. -->
+        <table>
+          <thead>
+            <tr>
+              <th>Patient</th>
+              <th>Sample</th>
+              <th>Status</th>
+              <th>Mean coverage</th>
+              <th>QC result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{qc_rows}}
+          </tbody>
+        </table>
+        <p class="small">[Laboratory acceptance threshold, e.g. mean coverage ≥ 30×.]</p>
+        {{qc_comments}}
+      </section>
+
+      <section id="methods">
+        <h2>Methodology</h2>
+        <p>
+          [Wet-lab methods: DNA extraction, library preparation, capture or PCR-free, sequencing platform and read
+          length.]
+        </p>
+        <!-- AIVA: the bioinformatics: nf-core/sarek version, reference genome, aligner, variant callers and annotators
+                     with versions, from the VCF headers, and the AIVA version and model. -->
+        {{bioinformatics_methods}}
+      </section>
+
+      <section id="limitations">
+        <h2>Limitations</h2>
+        <p>
+          [Standard limitations, e.g. Recurrence is counted within this cohort only and does not establish population
+          frequency. Variants in regions of low coverage or segmental duplication may be missed.]
+        </p>
+        <!-- AIVA: limitations specific to this cohort: samples failing QC, missing inputs, anything you could not check. -->
+        {{case_limitations}}
+      </section>
+
+      <section id="definitions">
+        <h2>Variant classification</h2>
+        <table class="definitions">
+          <tbody>
+            <tr>
+              <td>Pathogenic / Likely pathogenic</td>
+              <td>Sufficient or strong evidence that the variant causes disease (ACMG/AMP 2015).</td>
+            </tr>
+            <tr>
+              <td>Uncertain significance</td>
+              <td>Insufficient or conflicting evidence; should not be used for clinical decisions.</td>
+            </tr>
+            <tr>
+              <td>Somatic tiers I to IV</td>
+              <td>
+                AMP/ASCO/CAP 2017: strong (I) or potential (II) clinical significance, unknown significance (III),
+                benign or likely benign (IV).
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="small">
+          Richards S, et al. Genet Med. 2015;17(5):405-424. Li MM, et al. J Mol Diagn. 2017;19(1):4-23.
+        </p>
+      </section>
+
+      <section id="references">
+        <h2>References</h2>
+        <!-- AIVA: numbered list matching the [n] citations in the report. -->
+        {{references}}
+      </section>
+
+      <div class="ai-notice">
+        This report was drafted by AIVA {{aiva_version}}, an AI agent, from nf-core/sarek results. It must be reviewed
+        by a qualified professional before any finding is acted on. Findings for an individual patient should be
+        confirmed in that patient's own report. [Laboratory disclaimer.]
+      </div>
+
+      <div class="signoff">
+        <div>
+          <div class="signline">Reviewed by: [Name, credentials] · Date</div>
+        </div>
+        <div>
+          <div class="signline">Approved by: [Laboratory Director, credentials] · Date</div>
+        </div>
+      </div>
+
+      <div class="page-footer">
+        <span>Cohort report · {{cohort_name}}</span>
+        <span>[Laboratory name] · Report generated {{report_date}}</span>
+      </div>
+    </main>
+  </body>
+</html>

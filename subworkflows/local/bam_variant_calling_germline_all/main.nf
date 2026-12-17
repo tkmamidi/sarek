@@ -75,6 +75,7 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
     vcf_sentieon_haplotyper            = channel.empty()
     vcf_strelka                        = channel.empty()
     vcf_tiddit                         = channel.empty()
+    vcf_cnvkit                         = channel.empty()
     tbi_deepvariant                    = channel.empty()
     tbi_parabricks_deepvariant         = channel.empty()
     tbi_freebayes                      = channel.empty()
@@ -112,6 +113,8 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
             intervals_bed_combined.map{_intervals -> _intervals ? [[id:_intervals[0].baseName], _intervals]: [[id:'no_intervals'], []]},
             params.cnvkit_reference ? cnvkit_reference.map{ reference -> [[id:reference[0].baseName], reference] } : [[:],[]]
         )
+
+        vcf_cnvkit = BAM_VARIANT_CALLING_CNVKIT.out.cnv_calls_export
     }
 
     // DEEPVARIANT
@@ -420,6 +423,7 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
     vcf_sentieon_dnascope
     vcf_sentieon_haplotyper
     vcf_tiddit
+    vcf_cnvkit // channel: [ meta, vcf ] CNVkit calls, uncompressed and unannotated
     tbi_all
     tbi_deepvariant
     tbi_parabricks_deepvariant

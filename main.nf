@@ -358,6 +358,10 @@ workflow NFCORE_SAREK {
         params.vep_genome,
         params.vep_species,
         ch_snpsift_db,
+        params.aiva_scope ? params.aiva_scope.tokenize(',') : [],
+        params.aiva_prompt_file ? file(params.aiva_prompt_file, checkIfExists: true) : null,
+        params.aiva_report_template ? file(params.aiva_report_template, checkIfExists: true) : null,
+        params.aiva_prompts ? samplesheetToList(params.aiva_prompts, "${projectDir}/assets/schema_aiva_prompts.json").collectEntries { meta, prompt -> [meta.id, prompt] } : [:],
     )
 
     emit:

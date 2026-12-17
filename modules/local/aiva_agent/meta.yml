@@ -1,0 +1,92 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "aiva_agent"
+description: Review a patient's or a cohort's results with the AIVA clinical-genomics agent and fill in an HTML report
+keywords:
+  - variant interpretation
+  - acmg
+  - llm
+  - vcf
+  - bam
+tools:
+  - "aiva_agent":
+      description: "Clinical-genomics agent: ask natural-language questions over local VCF and BAM files and get literature-grounded answers."
+      homepage: "https://pypi.org/project/aiva-agent/"
+      documentation: "https://pypi.org/project/aiva-agent/"
+      licence: ["PolyForm-Noncommercial-1.0.0"]
+input:
+  - - meta:
+        type: map
+        description: Groovy Map with the run's id, scope and assay, e.g. [ id:'patient1', scope:'patient', assay:'WGS' ]
+    - vcf_spec:
+        type: string
+        description: AIVA --vcf value, alias=vcf/<file> pairs separated by commas
+    - bam_spec:
+        type: string
+        description: AIVA --bam value, alias=bam/<file> pairs separated by commas, or empty
+    - manifest:
+        type: string
+        description: Tab-separated list of every VCF and BAM with patient, sample, status, caller and variant type
+    - vcfs:
+        type: file
+        description: Annotated VCFs
+        pattern: "*.vcf.gz"
+    - vcf_indexes:
+        type: file
+        description: Tabix indexes of the VCFs, in the same order
+        pattern: "*.vcf.gz.tbi"
+    - bams:
+        type: file
+        description: BAM files
+        pattern: "*.bam"
+    - bam_indexes:
+        type: file
+        description: Indexes of the BAM files, in the same order
+        pattern: "*.bai"
+    - qc:
+        type: file
+        description: mosdepth coverage summaries, one per sample
+        pattern: "*.summary.txt"
+    - prompt:
+        type: file
+        description: Plain-text request for the agent (UTF-8)
+    - clinical:
+        type: file
+        description: Optional clinical information for this patient or cohort (notes, HPO terms, demographics), added to the prompt
+    - template:
+        type: file
+        description: HTML report template
+        pattern: "*.html"
+  - reference:
+      type: file
+      description: Reference FASTA, index and dictionary
+output:
+  html:
+    - - meta:
+          type: map
+          description: Groovy Map with the run's id and scope
+      - "*.aiva.html":
+          type: file
+          description: The filled-in HTML report
+          pattern: "*.aiva.html"
+  report:
+    - - meta:
+          type: map
+          description: Groovy Map with the run's id and scope
+      - "*.aiva.md":
+          type: file
+          description: The agent's short Markdown summary
+          pattern: "*.aiva.md"
+  versions_aiva_agent:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - aiva_agent:
+          type: string
+          description: The tool name
+      - "aiva_agent --version | sed 's/^aiva_agent //'":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@tkmamidi"
+maintainers:
+  - "@tkmamidi"
