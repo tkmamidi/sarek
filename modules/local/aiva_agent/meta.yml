@@ -16,7 +16,7 @@ tools:
 input:
   - - meta:
         type: map
-        description: Groovy Map with the run's id and scope, e.g. [ id:'patient1', scope:'patient' ]
+        description: Groovy Map with the run's id, scope and assay, e.g. [ id:'patient1', scope:'patient', assay:'WGS' ]
     - vcf_spec:
         type: string
         description: AIVA --vcf value, alias=vcf/<file> pairs separated by commas

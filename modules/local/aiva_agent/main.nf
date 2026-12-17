@@ -25,7 +25,7 @@ process AIVA_AGENT {
     script:
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
-    def assay = task.ext.assay ?: 'not stated'
+    def assay = meta.assay ?: 'not stated'
     def bam_arg = bam_spec ? "--bam '${bam_spec}'" : ''
     // Indent continuation lines to match the script block, which Nextflow strips
     def manifest_lines = manifest.readLines().join('\n    ')

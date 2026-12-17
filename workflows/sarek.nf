@@ -681,6 +681,7 @@ workflow SAREK {
             aiva_prompt_file,
             aiva_report_template,
             aiva_prompts,
+            params.wes ? 'WES' : 'WGS',
         )
 
         if ('versions' !in skip_tools) {

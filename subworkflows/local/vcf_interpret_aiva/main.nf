@@ -14,6 +14,7 @@ workflow VCF_INTERPRET_AIVA {
     prompt_file     // file:    [optional]  prompt for every run, overriding the per-scope default
     report_template // file:    [optional]  HTML template for every run, overriding the per-scope default
     prompts         // map:     patient id (or 'cohort') -> clinical information file, added to the prompt
+    assay           // string:  'WES' or 'WGS'
 
     main:
     def prompt_files = scopes.collectEntries { scope -> [scope, prompt_file ?: file("${projectDir}/assets/aiva/${scope}_prompt.txt", checkIfExists: true)] }
@@ -47,7 +48,7 @@ workflow VCF_INTERPRET_AIVA {
             def bams = staged(sorted.findAll { record -> record.kind == 'bam' })
             def qc = staged(sorted.findAll { record -> record.kind == 'qc' })
             [
-                [id: id, scope: scope],
+                [id: id, scope: scope, assay: assay],
                 aivaSpec(vcfs),
                 aivaSpec(bams),
                 manifestText(bams + qc + vcfs),
