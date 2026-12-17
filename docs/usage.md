@@ -1511,6 +1511,8 @@ The agent chooses which of its tools to use for each question:
 - Sub-agents: independent parts of the work run in parallel, each from a self-contained goal.
 - Files: a shell in its working directory, so it can read the manifest, coverage summaries and the report template.
 
+AIVA also works with organisms other than human: VCF queries, literature search and Ensembl-based variant annotation are not limited to human data. ACMG/AMP classification, ClinVar, gnomAD, CIViC and HPO gene ranking are human-specific, and the default prompts and report templates are clinical. For other organisms, pass your own prompt with `--aiva_prompt_file` and template with `--aiva_report_template`.
+
 ### Per patient or for the cohort
 
 `--aiva_scope` sets what each AIVA run covers:
