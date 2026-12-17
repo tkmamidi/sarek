@@ -429,7 +429,8 @@
 
       <section id="sv-cnv">
         <h2>Copy-number and structural variants</h2>
-        <!-- AIVA: from VCFs with variant type sv or cnv in manifest.tsv. Check read support in the BAM where it helps.
+        <!-- AIVA: from VCFs with variant type sv or cnv in manifest.tsv, and fusions read from them. Evidence is the copy number
+                     or genotype, and the alignment verdict: confirmed, not assessable, or unconfirmed by alignment.
                      If none are reportable, say so and name the callers that were run. -->
         <table>
           <thead>
@@ -438,7 +439,7 @@
               <th>Location</th>
               <th>Size</th>
               <th>Genes</th>
-              <th>Copy number / genotype</th>
+              <th>Evidence</th>
               <th>Classification</th>
             </tr>
           </thead>
@@ -459,7 +460,8 @@
         <p>
           [Laboratory policy on secondary findings, e.g. ACMG SF v3.2 genes are reported only with patient consent.]
         </p>
-        <!-- AIVA: pathogenic or likely pathogenic variants in ACMG SF v3.2 genes unrelated to the indication, or "None identified." -->
+        <!-- AIVA: pathogenic or likely pathogenic variants in ACMG SF v3.2 genes unrelated to the indication, or "None identified.",
+                     unless the prompt says secondary findings are not assessed. -->
         {{secondary_findings}}
       </section>
 
@@ -497,7 +499,8 @@
           length.]
         </p>
         <!-- AIVA: the bioinformatics: nf-core/sarek version, reference genome, aligner, variant callers and annotators
-                     with versions, from the VCF headers, and the AIVA version and model. -->
+                     with versions, from the VCF headers, and the AIVA version and model. Then the modalities analysed and
+                     not available, and the filters applied with their source. -->
         {{bioinformatics_methods}}
       </section>
 

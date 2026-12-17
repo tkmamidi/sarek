@@ -1481,21 +1481,35 @@ The following parameters are optional:
 
 ## AIVA variant interpretation
 
-[AIVA](https://pypi.org/project/aiva-agent/) is an LLM agent for clinical genomics. With `aiva` in `--tools`, it runs after annotation, reads the run's results with its own tools and writes an HTML report. It needs at least one annotator in `--tools`:
+[AIVA](https://pypi.org/project/aiva-agent/) (`aiva-agent`) is an LLM agent for clinical genomics. It reads pre-annotated VCFs as queryable views and answers questions about them with its own tools. With `aiva` in `--tools`, Sarek runs it after annotation, once per patient and/or once for the cohort, and it writes an HTML report from a template. It needs at least one annotator in `--tools`:
 
 ```bash
 nextflow secrets set AIVA_LLM_API_KEY <your_provider_api_key>
 
 nextflow run nf-core/sarek \
     --input samplesheet.csv \
-    --tools haplotypecaller,manta,vep,aiva \
+    --tools haplotypecaller,manta,vep,snpeff,aiva \
     --save_output_as_bam \
     --aiva_model <model_id> \
     --aiva_base_url https://api.openai.com/v1 \
     --outdir results
 ```
 
-The API key is read only from the Nextflow secret `AIVA_LLM_API_KEY`, so it never appears in the task scripts or the work directory. Any OpenAI-compatible provider works, as does the Anthropic API (`https://api.anthropic.com/v1`).
+The API key is read only from the Nextflow secret `AIVA_LLM_API_KEY`, so it never appears in the task scripts or the work directory. Sarek stops at launch when `aiva` is requested and the secret is not set. Any OpenAI-compatible provider works, including OpenAI, Anthropic (`https://api.anthropic.com/v1`), xAI, Together, Fireworks and OpenRouter. `--aiva_model` and `--aiva_base_url` name the model and the endpoint.
+
+### What AIVA can do
+
+The agent chooses which of its tools to use for each question:
+
+- Variant queries: region, gene and filter queries over each annotated VCF, reading the VEP and snpEff annotations in the file.
+- Variant annotation: ClinVar, gnomAD, CADD, dbNSFP scores, CIViC, SpliceAI and Ensembl VEP lookups for a single variant.
+- Literature: PubMed and PubMed Central search, including the passages that mention a given variant.
+- Clinical trials: ClinicalTrials.gov search by condition, intervention, gene or variant, phase and recruiting status.
+- Gene prioritisation: candidate genes ranked from HPO phenotype terms.
+- Variant classification: ACMG/AMP 2015 for germline variants and AMP/ASCO/CAP 2017 tiers for somatic variants.
+- Alignment evidence from BAM files: per-allele pileup with strand and indel counts, phasing of nearby variants, reads in a window and window coverage.
+- Sub-agents: independent parts of the work run in parallel, each from a self-contained goal.
+- Files: a shell in its working directory, so it can read the manifest, coverage summaries and the report template.
 
 ### Per patient or for the cohort
 
@@ -1507,25 +1521,56 @@ The API key is read only from the Nextflow secret `AIVA_LLM_API_KEY`, so it neve
 | `cohort`         | One for the whole samplesheet, with every patient's files and the joint VCF from `--joint_germline`. |
 | `patient,cohort` | Both.                                                                                                |
 
-A patient's run covers all of its samples, so a tumor and its matched normal are reviewed together.
+A patient's run covers all of its samples, so a tumor and its matched normal are reviewed together. With `--joint_germline`, use `--aiva_scope cohort`: the joint VCF belongs to no single patient.
 
 ### What AIVA gets
 
 Each run gets the pipeline's results for its scope:
 
-- every annotated VCF, small variants and structural or copy-number variants alike. When several annotators ran on the same calls, AIVA gets each annotated VCF. Each VCF is loaded as a view named after its file.
-- the BAM files, when the run keeps them (`--save_output_as_bam`, BAM input, or the BAMs Sarek makes for CNVkit, MSIsensor2, MuSE or VarNet). CRAM files are not passed yet.
+- every annotated VCF: small variants, and structural variants from Manta and TIDDIT. When several annotators ran on the same calls, AIVA gets each annotated VCF. Each VCF is loaded as a view named after its file. Copy-number calls from CNVkit, ASCAT and Control-FREEC are not annotated by Sarek, so AIVA does not get them.
+- the BAM files, when the run keeps them (`--save_output_as_bam`, BAM input, or the BAMs Sarek makes for CNVkit, MSIsensor2, MuSE or VarNet). CRAM files are not passed yet. Without a BAM, AIVA cannot check structural variants against the alignments.
 - the mosdepth coverage summary of each sample, from the QC on recalibrated CRAMs. It is missing with `--skip_tools baserecalibrator` or `--skip_tools mosdepth`, and when the run starts from `--step annotate`. Other QC stays in MultiQC.
-- the reference FASTA, its index and dictionary.
+- the reference FASTA, with its index and dictionary when the run has them.
 - `manifest.tsv`, listing every file with its patient, sample, tumor or normal status, caller and variant type.
+- whether the assay is WES or WGS, from `--wes`.
 
-AIVA's bash tool works in the same folder, so it can read any of these files directly.
+### How the default patient prompt works
+
+The default patient prompt ([`assets/aiva/patient_prompt.txt`](../assets/aiva/patient_prompt.txt)) analyses one proband against their phenotype:
+
+1. AIVA lists the modalities the proband has: small variants, structural variants, copy number and pharmacogenomics. Sarek currently provides small and structural variants only.
+2. It builds one candidate gene list from the phenotype and settles the filters: population allele frequency, consequence, depth and genotype quality.
+3. It runs one sub-agent per modality in parallel. A fusion sub-agent reads gene fusions from the snpEff annotations of the structural variant calls, so fusions need `snpeff` or `merge` in `--tools`.
+4. It combines the results by gene. A recessive gene with a small variant and a deletion becomes a compound candidate. Every structural variant carries an alignment verdict: confirmed, refuted (dropped), not assessable, or unconfirmed by alignment when no BAM was available.
+5. It writes the report with phenotype-related findings only, and states which modalities were analysed and which filters were applied.
+
+AIVA cannot ask questions during a pipeline run. It takes the phenotype, the analysis intent (germline or somatic), any gene panel and any filter thresholds from the patient's clinical information. Without them it uses:
+
+- the intent from the samples' tumor or normal status in the samplesheet;
+- population allele frequency below 0.01 for germline cases, and no allele frequency filter for somatic cases with a matched normal;
+- no depth or genotype quality filter.
+
+A patient with no phenotype in their clinical information is not interpreted: the report lists the available data and states that a phenotype is needed.
+
+### Editing the patient prompt
+
+The patient prompt is plain text, and AIVA reads all of it, so it has no comments. Its sections are marked with `## === ... ===` headings. Each lane heading ends with `[needs: ...]`, naming the tools that produce its data. A lane whose data is missing is skipped at run time, so deleting it is optional; it only shortens the prompt. When you delete a lane, also remove it from the places that refer to it:
+
+| Section                     | Needs                                                  | Also update when you delete it                                                                 |
+| --------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `LANE A: SMALL VARIANTS`    | a small variant caller in `--tools`                    | Keep it: every run with `aiva` has small variants.                                             |
+| `LANE B: STRUCTURAL VARIANTS` | `manta` or `tiddit`                                  | The Lane B entry in `DISPATCH`, the SV line of the `LANE BRIEF`, the Lane B items in `INTEGRATION`. |
+| `LANE C: COPY NUMBER`       | annotated CNV VCFs, which Sarek does not pass to AIVA yet | The Lane C entry in `DISPATCH`, the CNV line of the `LANE BRIEF`, the Lane C items in `INTEGRATION`. |
+| `LANE D: FUSIONS`           | `manta` or `tiddit`, and `snpeff` or `merge`           | The Lane D entry in `DISPATCH` and the fusion items in `INTEGRATION`.                            |
+| `LANE E: PHARMACOGENOMICS`  | pharmacogenomic results, which Sarek does not produce  | The Lane E entry in `DISPATCH`, the PGx line of the `LANE BRIEF`, the PGx item in `INTEGRATION`. |
+
+Pass the edited file with `--aiva_prompt_file`. In the report template, the structural variant table is `<section id="sv-cnv">`; delete it the same way if your runs have no structural variants.
 
 ### Prompts and report template
 
-The default prompts ask for a clinical interpretation per patient ([`assets/aiva/patient_prompt.txt`](../assets/aiva/patient_prompt.txt)) and a summary of recurrent findings for the cohort ([`assets/aiva/cohort_prompt.txt`](../assets/aiva/cohort_prompt.txt)). To change what AIVA does in every run, pass your own prompt with `--aiva_prompt_file`.
+The default prompts are per scope: the patient prompt described above, and a summary of recurrent findings for the cohort ([`assets/aiva/cohort_prompt.txt`](../assets/aiva/cohort_prompt.txt)). To change what AIVA does in every run, pass your own prompt with `--aiva_prompt_file`.
 
-To give each patient their clinical information, pass a CSV with `--aiva_prompts`. Each row points to a text file for one patient, with clinical notes, HPO terms and family history, and the details for the report header (name, date of birth, sex, MRN, specimen dates, ordering provider, indication):
+To give each patient their clinical information, pass a CSV with `--aiva_prompts`. Each row points to a text file for one patient, with clinical notes, HPO terms and family history, and the details for the report header (name, date of birth, sex, MRN, specimen dates, ordering provider, indication). The file can also set the analysis intent, a gene panel and filter thresholds:
 
 ```csv title="aiva_prompts.csv"
 id,prompt_file
@@ -1537,10 +1582,12 @@ cohort,clinical/cohort.txt
 4-year-old girl with developmental delay, seizures from 8 months and microcephaly.
 HPO: HP:0001263, HP:0001250, HP:0000252
 Family history: parents unaffected, no consanguinity.
+Intent: germline rare disease.
+Filters: population AF below 0.01; depth at least 10.
 Name: Jane Doe. DOB: 2022-03-14. MRN: 123456. Ordering provider: Dr A. Smith, Children's Hospital.
 ```
 
-`id` is the patient ID from the input samplesheet, or `cohort` for the cohort run. The file is added to the end of the prompt, so it only needs the patient's information, not instructions. Patients without a row get the prompt alone, and AIVA does not assume a phenotype for them.
+`id` is the patient ID from the input samplesheet, or `cohort` for the cohort run. The file is added to the end of the prompt, so it only needs the patient's information, not instructions.
 
 AIVA fills in an HTML template laid out like a clinical genomic report: laboratory header, patient and specimen details, result summary, primary findings (germline or somatic, whichever the run is), interpretation, structural and copy-number variants, variants of uncertain significance, secondary findings, recommendations, test performance, methodology, limitations, classification definitions and sign-off. The cohort template follows the same layout with findings by patient and recurrent variants. The defaults are [`assets/aiva/patient_report_template.html`](../assets/aiva/patient_report_template.html) and [`assets/aiva/cohort_report_template.html`](../assets/aiva/cohort_report_template.html).
 
@@ -1548,13 +1595,26 @@ To make it your laboratory's report, copy a template and replace the text in `[s
 
 Patient details such as name, date of birth, MRN, ordering provider and indication come only from the clinical information file given with `--aiva_prompts`. AIVA writes "Not provided" for any it was not given.
 
+### Inputs to check before you run
+
+AIVA cannot ask questions, so check these before the run:
+
+- Each patient to interpret has a row in `--aiva_prompts` with a clinical information file that gives the phenotype or HPO terms. Patients without a phenotype are not interpreted.
+- The analysis intent is right. AIVA takes it from the clinical information, or else from each sample's tumor or normal status in the samplesheet.
+- Any gene panel and any filter thresholds you want are in the clinical information. Otherwise AIVA uses the defaults described above.
+- The run keeps BAM files (`--save_output_as_bam`) if structural variants should be checked against the alignments.
+- `snpeff` or `merge` is in `--tools` if gene fusions should be reported.
+- `--wes` is set for exome data, so the report states the right assay and its limits.
+- The Nextflow secret `AIVA_LLM_API_KEY` is set, and `--aiva_model` and `--aiva_base_url` name your provider.
+
 ### Before you run it
 
-- **Data leaves your infrastructure.** The agent sends variants, QC results and your prompt to the model provider you configure, and queries public services (NCBI, ClinicalTrials.gov, Ensembl VEP REST). Check that this is allowed for your data before running it on patient samples.
-- **Network access.** The AIVA task needs outbound HTTPS. Many HPC compute nodes have none.
+- **Data leaves your infrastructure.** The agent sends variants, coverage summaries and your prompt to the model provider you configure. It also queries public services: NCBI (PubMed, PubMed Central, PubTator), ClinicalTrials.gov, Ensembl REST, MyVariant.info, gnomAD, CIViC, a SpliceAI service and web search. Check that this is allowed for your data before running it on patient samples.
+- **Network access.** The AIVA task needs outbound HTTPS to the model provider and to those services. Many HPC compute nodes have none. Behind a proxy, set `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` for the task.
+- **Containers.** The task uses the `mhspl/aiva-agent` image. Apptainer and Singularity pull it from Docker Hub. The image also runs on hosts whose glibc is too old for the pip package.
 - **Results are not deterministic.** The same input can give a different report on another run. Treat the report as decision support for a qualified reviewer, not as a result.
-- **Cost and time.** A cohort run is one agent session over every patient's files. Large cohorts take longer and cost more, and may need a more focused prompt or a higher `--aiva_max_turns`.
-- **Licence.** aiva-agent is distributed under the PolyForm Noncommercial 1.0.0 licence. Commercial use needs a licence from its authors.
+- **Cost and time.** Each run is one agent session with up to `--aiva_max_turns` turns (default 100), plus its sub-agents. A cohort run covers every patient's files, so large cohorts take longer and cost more.
+- **Licence.** aiva-agent is distributed under the PolyForm Noncommercial 1.0.0 licence. It is free for noncommercial use. Commercial use needs a licence from its authors.
 
 ## MultiQC related issues
 

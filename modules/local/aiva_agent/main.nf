@@ -25,6 +25,7 @@ process AIVA_AGENT {
     script:
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
+    def assay = task.ext.assay ?: 'not stated'
     def bam_arg = bam_spec ? "--bam '${bam_spec}'" : ''
     // Indent continuation lines to match the script block, which Nextflow strips
     def manifest_lines = manifest.readLines().join('\n    ')
@@ -45,13 +46,13 @@ process AIVA_AGENT {
 
     ## Where your inputs are
 
-    You are running in nf-core/sarek ${workflow.manifest.version} for ${meta.scope} ${meta.id}. Your working directory holds:
+    You are running in nf-core/sarek ${workflow.manifest.version} for ${meta.scope} ${meta.id}. Assay: ${assay}. Your working directory holds:
 
     - manifest.tsv: every file you were given, with its alias, patient, sample, status, caller and variant type. Read it first.
     - vcf/: annotated VCFs, loaded as the VCF views named by their alias in manifest.tsv.
     - bam/: alignments, loaded as the BAM views named by their alias, when the run kept BAM files.
     - qc/: mosdepth coverage summaries, one per sample, when the run computed coverage.
-    - reference/: the reference FASTA, its index and dictionary.
+    - reference/: the reference FASTA, with its index and dictionary when the run has them.
     - report_template.html: the report template.
 
     Fill in report_template.html following the instructions in its comments, and write the finished report to ${prefix}.aiva.html in your working directory. Then answer with a short Markdown summary of the report.

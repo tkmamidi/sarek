@@ -261,6 +261,7 @@ def validateInputParameters(vep_loftee, vep_loftee_gerp_bigwig, tools) {
     sparkAndBam()
     parabricksMutectcallerIgnoredParams(tools)
     aivaNeedsAnnotation(tools)
+    aivaNeedsApiKey(tools)
     noIntervalsWithIntervals()
     intervalsMatchReference()
     lofteeGerpRequiresLoftee(vep_loftee, vep_loftee_gerp_bigwig)
@@ -376,6 +377,13 @@ def annotationTools() {
 def aivaNeedsAnnotation(tools) {
     if ('aiva' in tools && !annotationTools().any { tool -> tool in tools }) {
         error("`--tools aiva` needs an annotated VCF. Add an annotator to --tools, for example `--tools vep,aiva`.")
+    }
+}
+
+// Exit at launch rather than when AIVA starts, after variant calling and annotation. Stub runs need no key.
+def aivaNeedsApiKey(tools) {
+    if ('aiva' in tools && !workflow.stubRun && !secrets.AIVA_LLM_API_KEY) {
+        error("`--tools aiva` needs the Nextflow secret AIVA_LLM_API_KEY. Set it with `nextflow secrets set AIVA_LLM_API_KEY <your key>`.")
     }
 }
 

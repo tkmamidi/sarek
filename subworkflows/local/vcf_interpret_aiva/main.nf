@@ -6,14 +6,14 @@ include { AIVA_AGENT } from '../../../modules/local/aiva_agent'
 
 workflow VCF_INTERPRET_AIVA {
     take:
-    vcf_ann // channel: [ val(meta), vcf.gz, vcf.gz.tbi ] annotated VCFs
-    alignments // channel: [ val(meta), bam, bai ] (may be empty)
-    coverage // channel: [ val(meta), mosdepth summary.txt ] (may be empty)
-    reference // channel: value, list of [ fasta, fai, dict ]
-    scopes // list: 'patient' and/or 'cohort'
-    prompt_file // file or null: prompt for every run, overriding the per-scope default
-    report_template // file or null: HTML template for every run, overriding the per-scope default
-    prompts // map: patient id (or 'cohort') -> clinical information file, added to the prompt
+    vcf_ann         // channel: [mandatory] [ val(meta), vcf.gz, vcf.gz.tbi ] annotated VCFs
+    alignments      // channel: [optional]  [ val(meta), bam, bai ]
+    coverage        // channel: [optional]  [ val(meta), mosdepth summary.txt ]
+    reference       // channel: [mandatory] value, list of [ fasta, fai, dict ]; fai and dict may be absent
+    scopes          // list:    'patient' and/or 'cohort'
+    prompt_file     // file:    [optional]  prompt for every run, overriding the per-scope default
+    report_template // file:    [optional]  HTML template for every run, overriding the per-scope default
+    prompts         // map:     patient id (or 'cohort') -> clinical information file, added to the prompt
 
     main:
     def prompt_files = scopes.collectEntries { scope -> [scope, prompt_file ?: file("${projectDir}/assets/aiva/${scope}_prompt.txt", checkIfExists: true)] }
@@ -65,8 +65,8 @@ workflow VCF_INTERPRET_AIVA {
     AIVA_AGENT(aiva_input, reference)
 
     emit:
-    html = AIVA_AGENT.out.html // channel: [ val(meta), *.aiva.html ]
-    report = AIVA_AGENT.out.report // channel: [ val(meta), *.aiva.md ]
+    html     = AIVA_AGENT.out.html                // channel: [ val(meta), *.aiva.html ]
+    report   = AIVA_AGENT.out.report              // channel: [ val(meta), *.aiva.md ]
     versions = AIVA_AGENT.out.versions_aiva_agent // channel: [ process, tool, version ]
 }
 
