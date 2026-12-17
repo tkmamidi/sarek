@@ -2,11 +2,13 @@
 // INTERPRETATION: AIVA agent over the run's variants, alignments and coverage, per patient and/or for the cohort
 //
 
-include { AIVA_AGENT } from '../../../modules/local/aiva_agent'
+include { AIVA_AGENT                                } from '../../../modules/local/aiva_agent'
+include { HTSLIB_BGZIPTABIX as AIVA_CNV_BGZIPTABIX } from '../../../modules/nf-core/htslib/bgziptabix'
 
 workflow VCF_INTERPRET_AIVA {
     take:
     vcf_ann         // channel: [mandatory] [ val(meta), vcf.gz, vcf.gz.tbi ] annotated VCFs
+    cnv             // channel: [optional]  [ val(meta), vcf ] CNVkit calls, uncompressed and unannotated
     alignments      // channel: [optional]  [ val(meta), bam, bai ]
     coverage        // channel: [optional]  [ val(meta), mosdepth summary.txt ]
     reference       // channel: [mandatory] value, list of [ fasta, fai, dict ]; fai and dict may be absent
@@ -20,7 +22,11 @@ workflow VCF_INTERPRET_AIVA {
     def prompt_files = scopes.collectEntries { scope -> [scope, prompt_file ?: file("${projectDir}/assets/aiva/${scope}_prompt.txt", checkIfExists: true)] }
     def templates = scopes.collectEntries { scope -> [scope, report_template ?: file("${projectDir}/assets/aiva/${scope}_report_template.html", checkIfExists: true)] }
 
-    vcf_keyed = vcf_ann.flatMap { meta, vcf, tbi ->
+    // AIVA reads VCFs through a tabix index
+    AIVA_CNV_BGZIPTABIX(cnv.map { meta, vcf -> [meta, vcf, [], []] }, 'compress', true, 'vcf')
+    cnv_indexed = AIVA_CNV_BGZIPTABIX.out.output.join(AIVA_CNV_BGZIPTABIX.out.index, failOnDuplicate: true, failOnMismatch: true)
+
+    vcf_keyed = vcf_ann.mix(cnv_indexed).flatMap { meta, vcf, tbi ->
         def record = fileRecord('vcf', meta, vcf.name, [vcf, tbi])
         scopeKeys(meta, scopes).collect { key -> [key, record] }
     }

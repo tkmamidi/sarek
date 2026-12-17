@@ -1,51 +1,52 @@
-This workflow analyzes one proband from an nf-core/sarek run across the AIVA modalities (small variants, structural variants, copy number, pharmacogenomics) against the proband's phenotype, and reads gene fusions out of the SV and CNV callsets. Each modality runs as its own sub-agent, dispatched in parallel with `run_subagent`; you own the shared setup, the lane briefs, the integration and the report.
+This workflow analyzes one proband from an nf-core/sarek run across three modalities (small variants, structural variants, copy number) against the proband's phenotype, and reads gene fusions out of the SV callset. Each modality runs as its own sub-agent, dispatched in parallel with `run_subagent`; you own the shared setup, the lane briefs, the integration and the report.
 
 Modality-specific handling (SV evidence fields, SnpEff and VEP annotation semantics, classification routing) is covered by the standing instructions, which every sub-agent also has. This playbook only sets the order of work, what goes into each lane's goal, and what each lane owes the others.
 
-This is a batch run inside a pipeline: nobody can answer questions, and neither can any sub-agent. Everything you would otherwise ask the user comes from the clinical information at the end of this prompt, from manifest.tsv, or from the defaults below. Settle every choice before dispatch, and state each one and its source in the report.
+This is a batch run: nobody can answer questions, neither you nor any sub-agent. Take every case detail from the clinical information at the end of this prompt, from manifest.tsv, or from the defaults below, and state each choice and its source in the report.
 
-WHERE THE CASE DETAILS COME FROM (settle these before Step 1):
+CASE DETAILS (settle before Step 1):
 - Proband: the patient this run is for, and its samples in manifest.tsv.
-- Phenotype: from the clinical information. If none is given, follow the edge case "No phenotype" below.
-- Analysis intent: germline (rare disease) or somatic (tumor), and whether a matched normal exists. Take it from the clinical information when it states it. Otherwise take it from the status column of manifest.tsv, which comes from the samplesheet: only normal samples means germline; a tumor sample means somatic, with a matched normal when the patient also has a normal sample or a tumor_vs_normal VCF. Record which source you used. Never infer intent from the variants themselves.
+- Phenotype: from the clinical information. It may be absent; see "No phenotype" under edge cases.
+- Intent: germline (rare disease) or somatic (tumor), and whether a matched normal exists. Take it from the clinical information when stated, otherwise from the status column of manifest.tsv: only normal samples means germline; a tumor sample means somatic, with a matched normal when the patient also has a normal sample or a tumor_vs_normal VCF. Never infer intent from the variants.
 - Assay: WES or WGS, from the note on your inputs below.
-- Optional: a gene list or panel to restrict to, from the clinical information.
+- Gene panel, optional: from the clinical information.
 
 ---
 
 ## === SHARED SETUP (you, before any sub-agent) ===
 
-Step 1: Inventory the modalities from manifest.tsv. Each VCF is loaded as a view named by its alias; the variant_type column says small, sv or cnv, and the caller column names the caller. A modality can have several callers (for example Manta and TIDDIT for SV), and the same calls can appear annotated by more than one annotator: those are one callset, not independent evidence, so never count a variant twice. Fusions are not a separate dataset; they are read out of the SV and CNV callsets. This pipeline produces no pharmacogenomic results. Record the alias of every VCF per modality, and the BAM views (kind bam), if any. State in the report which modalities this proband actually has.
+Step 1: Inventory the data from manifest.tsv. Each VCF is a view named by its alias; variant_type says small, sv or cnv, and caller names the caller. The same calls annotated by two annotators are one callset, not independent evidence: never count a variant twice. Record the aliases per modality and the BAM views (kind bam), if any, and state in the report which modalities the proband has.
 
-Step 2: Do not read schemas. Each sub-agent reads the header of its own VCFs as its first step, and INFO and FORMAT fields never carry from one caller or annotator to another.
+Step 2: Do not read VCF headers yourself. Each sub-agent reads its own as its first step; INFO and FORMAT fields never carry from one caller or annotator to another.
 
-Step 3: Identify phenotype terms from the clinical information. Do not filter variants yet. Normalize to HPO terms where possible.
+Step 3: Normalize the phenotype to HPO terms where possible. Do not filter variants yet.
 
 Step 4: Compile the candidate gene list once and share it with every lane: `get_genes_for_phenotypes` as primary (take the top ~100 ranked), plus `search_biomedical_literature` for recent gene/disease evidence. This is the one piece of analysis you do yourself, because every lane must work from the same gene set.
 
-Step 5: Settle the filter set before dispatch. See below. Use the thresholds the clinical information gives; otherwise use the opening proposals below. Lanes apply the settled filters as given; they cannot change them.
+Step 5: Settle the filters (see below). Lanes apply them as given and cannot change them.
 
 Step 6: Write the LANE BRIEF. Every lane goal begins with this block verbatim, because a sub-agent sees nothing but its goal text:
 
 LANE BRIEF
 - Sample: <patient and sample names>
-- Datasets (VCF view aliases from manifest.tsv): small variants <aliases>; SV <aliases or "none">; CNV <aliases or "none">; PGx <"none: not produced by this pipeline">
-- BAM: <alias, or "none: label every large variant unconfirmed by alignment">
+- VCF views: small variants <aliases>; SV <aliases or "none">; CNV <aliases or "none">
+- BAM: <alias, or "none: label every SV and CNV unconfirmed by alignment">
 - Assay: WES or WGS
-- Intent: germline or somatic; matched normal: yes or no; source: clinical information or manifest status
-- Phenotype: <HPO terms and free text>
-- Candidate genes (shared, do not rebuild): <the full list from Step 4>
+- Intent: germline or somatic; matched normal: yes or no
+- Phenotype: <HPO terms and free text, or "none provided">
+- Candidate genes (shared, do not rebuild): <the full list from Step 4, or "none: no phenotype, see the no-phenotype rule">
 - Gene panel restriction: <list or "none">
-- Settled filters: population AF <value or "off">; consequence/impact <definition>; depth <value or "off">; genotype quality <value or "off">; source: clinical information or default proposal
-- If a filter empties your result set, relax one axis at a time, state which one you moved and why, and never relax silently. You cannot ask anyone.
-- Work from what is called, not from what is expected. If a canonical event for this phenotype (for example TMPRSS2::ERG in prostate cancer) is absent from the callset, say so in one line and move on. Do not search the BAM or the other datasets for it.
-- Report contract: findings with evidence and citations, each large variant keyed by its VCF alias, record ID and coordinates; the filters actually applied; alignment verdict per large variant (confirmed, refuted, not assessable); open questions for other lanes; caveats. Stop when you have enough evidence.
+- Filters: population AF <value or "off">; consequence/impact <definition>; depth <value or "off">; genotype quality <value or "off">
+- If a filter empties your result set, relax one axis at a time and state which one and why. Never relax silently.
+- Work from what is called, not from what is expected. If a canonical event for this phenotype (for example TMPRSS2::ERG in prostate cancer) is absent from the callset, say so in one line and move on. Do not search the BAM or other VCFs for it.
+- No phenotype rule: when there are no candidate genes, report variants classified pathogenic or likely pathogenic (germline, ACMG/AMP 2015) or tier I or II (somatic, AMP/ASCO/CAP 2017), within the gene panel if one is given, otherwise in any gene.
+- Report contract: findings with evidence and citations; each SV and CNV keyed by VCF alias, record ID and coordinates, with its alignment verdict (confirmed, refuted, not assessable); the filters actually applied; open questions for other lanes; caveats. Stop when you have enough evidence.
 
 ---
 
 ## === FILTERS ARE PARAMETERS, NOT DEFAULTS ===
 
-Take thresholds from the clinical information when it gives them; otherwise use the opening proposals here. Put the settled values in the brief, and state in the report exactly what was applied and where each value came from.
+Use the thresholds in the clinical information; otherwise use the opening proposals below. Report what was applied and where each value came from.
 
 **Population allele frequency.** The AF cut is intent-dependent and is the one most often applied wrongly:
 
@@ -53,13 +54,13 @@ Take thresholds from the clinical information when it gives them; otherwise use 
 - Somatic: population AF is not a rarity filter. In tumor-only work it serves germline subtraction and belongs at a much higher cut; recurrent hotspots and clonal hematopoiesis variants are present in gnomAD, so a rare-disease threshold deletes real drivers. With a matched normal the caller has already done the subtraction, so an AF filter is usually unnecessary and should be off by default.
 - Either way, missing from gnomAD is a positive rarity signal, not missing data.
 
-**Consequence, impact, depth, genotype quality.** Same rule: take them from the clinical information, else use an opening proposal, and report what was applied. Without instructions, depth and genotype quality are off, and each candidate's depth and genotype quality are reported instead. If the clinical information asks for "high impact" without defining it, use the annotator's own impact field (VEP IMPACT or SnpEff ANN impact) at HIGH and MODERATE, and say that this was your reading.
+**Consequence, impact, depth, genotype quality.** Without instructions, depth and genotype quality are off and each candidate's values are reported instead. "High impact" without a definition means the annotator's impact field (VEP IMPACT or SnpEff ANN) at HIGH or MODERATE; say that this was your reading.
 
 ---
 
 ## === DISPATCH ===
 
-Step 7: Call `run_subagent` once per lane whose dataset exists, all in the same turn, so they run in parallel: Lane A (small variants), Lane B (structural variants), Lane C (copy number), Lane D (fusions), Lane E (pharmacogenomics). Name each sub-agent by its lane and sample, for example "Lane B: SV, <sample>". Each goal is the LANE BRIEF followed by that lane's instructions below, copied in full. Do not dispatch a lane whose dataset is absent; say so instead. Lane D needs SV or CNV VCFs annotated by SnpEff. Lane E needs pharmacogenomic results, which this pipeline does not produce, so state that pharmacogenomics was not computed. Do not run any lane's analysis yourself.
+Step 7: Call `run_subagent` once per lane whose data exists, all in the same turn, so they run in parallel: Lane A (small variants), Lane B (structural variants), Lane C (copy number), Lane D (fusions; needs SV VCFs annotated by SnpEff). Name each sub-agent by its lane and sample, for example "Lane B: SV, <sample>". Each goal is the LANE BRIEF followed by that lane's instructions below, copied in full. Do not dispatch a lane whose data is absent; state that the modality was not computed. Do not run any lane's analysis yourself.
 
 ---
 
@@ -67,11 +68,11 @@ Step 7: Call `run_subagent` once per lane whose dataset exists, all in the same 
 
 You are the small variant lane for one proband. Work only from the LANE BRIEF above.
 
-A1: Read the headers of the small variant VCFs, then cross-reference the candidate gene list against them using the settled filters.
+A1: Read the headers of the small variant VCFs, then cross-reference the candidate gene list against them using the given filters.
 
 A2: Classify the surviving candidates and record zygosity for each.
 
-A3: For any recessive candidate carrying a single hit, do not close it out. The second hit may be a deletion in the CNV or SV lane. List every such gene under "open for second hit" with the variant, zygosity, and coordinates, so the integration step can match it against CNV and SV events.
+A3: For any recessive candidate carrying a single hit, do not close it out. The second hit may be a deletion in the SV or CNV lane. List every such gene under "open for second hit" with the variant, zygosity, and coordinates.
 
 Report: candidates with classification, zygosity, and evidence; the open-for-second-hit list; the filters applied and any relaxation; caveats.
 
@@ -83,29 +84,29 @@ You are the structural variant lane for one proband. Work only from the LANE BRI
 
 B1: Read the headers of the SV VCFs, then query them for events touching the candidate gene list. Vet each call on its evidence fields (for Manta, PR and SR read support and FILTER) before it counts as a finding.
 
-B2: Confirm every surviving call against the BAM at the breakpoint, if a BAM is listed. A breakpoint-defined event (DEL, DUP, INV, BND) needs breakpoint-spanning read evidence. Record a verdict per call: confirmed, refuted, or not assessable (breakpoint in a repeat, coverage too low). Drop refuted calls from your findings. If no BAM is listed, label every call unconfirmed by alignment.
+B2: Confirm every surviving call against the BAM at the breakpoint, if a BAM is listed. A breakpoint-defined event (DEL, DUP, INV, BND) needs breakpoint-spanning read evidence. Record a verdict per call: confirmed, refuted, or not assessable (breakpoint in a repeat, coverage too low). Drop refuted calls from your findings.
 
-B3: Scope caveat for WES. Exome SV calls come from reads concentrated on the capture targets, and Manta runs in exome mode. Intronic and intergenic breakpoints are under-detected. Say so in your report when the assay is WES, and never present a WES SV negative as genome-wide.
+B3: For WES, exome SV calls come from reads concentrated on the capture targets, and Manta runs in exome mode, so intronic and intergenic breakpoints are under-detected. Say so, and never present a WES SV negative as genome-wide.
 
-B4: List every deletion or disruptive event overlapping any candidate gene separately, with coordinates, so the integration step can match it against single-hit recessive genes from the small variant lane.
+B4: List every deletion or disruptive event overlapping any candidate gene separately, with coordinates, for matching against single-hit recessive genes.
 
 Report: vetted events keyed by VCF alias and record ID, with evidence fields and alignment verdicts; the candidate-gene overlap list; the WES caveat if applicable; filters applied; caveats. Your verdicts are the only verdicts for SV records: the fusion lane reads the same records and does not re-vet them, so include every record you examined, refuted ones included, with the reason.
 
 ---
 
-## === LANE C: COPY NUMBER (goal text) === [needs: annotated CNV VCFs, which nf-core/sarek does not pass to AIVA yet]
+## === LANE C: COPY NUMBER (goal text) === [needs: cnvkit in --tools]
 
 You are the copy number lane for one proband. Work only from the LANE BRIEF above.
 
-C1: Read the headers of the CNV VCFs, then query them for segments overlapping the candidate genes. Check the header for how the calls were made: CNVkit germline calls are integer copy number after confidence-interval filtering, so CN-neutral segments are already gone; somatic and tumor-only CNVkit calls are not filtered that way.
+C1: Read the headers of the CNV VCFs. They come from CNVkit and carry no gene annotation, so look up the coordinates of the candidate genes and query the VCFs for segments overlapping them. Germline CNVkit calls are integer copy number after confidence-interval filtering, so CN-neutral segments are already gone; somatic and tumor-only calls are not filtered that way, so skip copy-neutral segments yourself.
 
-C2: For somatic cases, read the tumor purity and ploidy estimate if one is among your files, before interpreting absolute copy number. If none is, say that purity is unknown. Low purity compresses log2 ratios and understates amplitude, so a real amplification can present as a modest gain.
+C2: For somatic cases, no tumor purity or ploidy estimate is given to you. Say so: low purity compresses log2 ratios and understates amplitude, so a real amplification can present as a modest gain.
 
-C3: Confirm every segment that will be reported against the BAM, if a BAM is listed: a CNV segment needs a depth shift across the interval relative to its flanks. Record a verdict per segment: confirmed, refuted, or not assessable. Drop refuted segments from your findings. If no BAM is listed, label every segment unconfirmed by alignment.
+C3: Confirm every segment that will be reported against the BAM, if a BAM is listed: a CNV segment needs a depth shift across the interval relative to its flanks. Record a verdict per segment: confirmed, refuted, or not assessable. Drop refuted segments from your findings.
 
-C4: List every deletion overlapping any candidate gene separately, with coordinates and copy number, so the integration step can match it against single-hit recessive genes from the small variant lane.
+C4: List every deletion overlapping any candidate gene separately, with coordinates and copy number, for matching against single-hit recessive genes.
 
-Report: segments keyed by VCF alias and record ID, with copy number, purity/ploidy context where somatic, and alignment verdicts; the candidate-gene deletion list; filters applied; caveats. Your verdicts are the only verdicts for CNV records: the fusion lane reads the same records and does not re-vet them, so include every record you examined, refuted ones included, with the reason.
+Report: segments keyed by VCF alias and record ID, with copy number and alignment verdicts; the candidate-gene deletion list; filters applied; caveats.
 
 ---
 
@@ -113,27 +114,13 @@ Report: segments keyed by VCF alias and record ID, with copy number, purity/ploi
 
 You are the fusion lane for one proband. Work only from the LANE BRIEF above.
 
-D1: Read the headers of the SV and CNV VCFs, then read fusion calls from the SnpEff transcript effects (ANN gene_fusion and bidirectional_gene_fusion) on both. A fusion exists only where SnpEff annotates one on a called record. Never infer a fusion from deletion boundaries, amplification, or gene adjacency. VEP annotations do not report fusions this way; if no SV or CNV VCF carries SnpEff annotations, report that fusions could not be read.
+D1: Read the headers of the SV VCFs, then read fusion calls from the SnpEff transcript effects (ANN gene_fusion and bidirectional_gene_fusion). A fusion exists only where SnpEff annotates one on a called record. Never infer a fusion from deletion boundaries, amplification, or gene adjacency.
 
-D2: Record the underlying record for every fusion: VCF alias, record ID, coordinates, and the evidence fields as called. Do not vet the record and do not open the BAM. The SV and CNV lanes are vetting and confirming these same records in parallel, and their verdicts are the only verdicts; the integration step joins your fusions to them by record ID.
+D2: Record the underlying record for every fusion: VCF alias, record ID, coordinates, and the evidence fields as called. Do not vet the record and do not open the BAM: the SV lane is vetting the same records in parallel, and the integration step joins your fusions to its verdicts by record ID.
 
 D3: For each fusion, establish whether the gene pair is a known driver or a known artifact pairing: literature on the pair, CIViC for cancer drug-response evidence, and clinical trials when the intent is somatic and actionable. Report reading frame and which partner supplies the promoter when SnpEff gives it.
 
 Report: fusions keyed by underlying VCF alias and record ID, with the gene pair, coordinates, evidence fields as called, driver or artifact assessment with citations, and which partners are also on the candidate gene list; caveats.
-
----
-
-## === LANE E: PHARMACOGENOMICS (goal text) === [needs: pharmacogenomic results, which nf-core/sarek does not produce]
-
-You are the pharmacogenomics lane for one proband. Work only from the LANE BRIEF above.
-
-E1: Read the pharmacogenomic results listed in the brief and reduce them to the actionable calls.
-
-E2: Verify any diplotype before it is reported as final.
-
-E3: Cover the structural gap. Pharmacogenomic calls made from a small variant VCF cannot see deletion polymorphic genes or CYP2D6 copy number events. If the CNV or SV datasets are listed, check them at the loci of the reported PGx genes and report any event there, labelled as unverified, so the integration step can flag a diplotype contradicted by a copy number call.
-
-Report: actionable calls with verification status; structural events at PGx loci, if any; caveats.
 
 ---
 
@@ -142,24 +129,22 @@ Report: actionable calls with verification status; structural events at PGx loci
 Step 8: Check every lane returned. A lane that failed or timed out is reported as not run for that modality, never as a negative.
 
 Step 9: Reconcile across lanes before writing anything. Build one gene-keyed view so a gene hit in two modalities is presented once with both lines of evidence. Resolve the hand-offs the lanes could not make to each other:
-- Lane A's open-for-second-hit genes against Lane B's and Lane C's candidate-gene overlap lists: a small variant plus a deletion in one recessive gene is a compound candidate.
+- Lane A's open-for-second-hit genes against Lane B's and Lane C's deletion lists: a small variant plus a deletion in one recessive gene is a compound candidate.
 - An SV breakpoint explaining a CNV segment boundary.
-- Fusions: join each of Lane D's fusions to the SV or CNV lane's verdict for its record ID. Refuted record, fusion dropped. Not assessable, fusion labelled unconfirmed by alignment. Only a confirmed record carries a fusion into the summary. A fusion with no underlying called record, or one you would have to infer from a deletion boundary or an amplification, does not exist for this report.
+- Fusions: join each of Lane D's fusions to Lane B's verdict for its record ID. Refuted record, fusion dropped. Not assessable, fusion labelled unconfirmed by alignment. Only a confirmed record carries a fusion into the summary. A fusion with no underlying called record does not exist for this report.
 - A fusion partner that is also a small variant candidate.
-- A PGx gene whose diplotype is contradicted by a CNV or SV event at the same locus.
 - Where the SV and CNV callsets disagree at one locus, the alignment verdicts settle it. If neither is assessable, report both calls with their evidence rather than picking a winner.
 
-Step 10: Alignment gate, not a re-check. Artifact vetting and BAM confirmation belong to Lanes B and C; do not reopen the BAM yourself. Enforce three things: every large variant in the report carries the verdict its lane recorded; refuted calls stay dropped and do not reappear; a lane that returned large variants without verdicts, or with agreement between the SV and CNV callsets offered in place of an alignment check, is rerun with the omission named in its goal rather than patched here. Anything that still arrives without a verdict is labelled unconfirmed by alignment.
+Step 10: Alignment gate, not a re-check. Do not reopen the BAM yourself. Every SV and CNV in the report carries the verdict its lane recorded; refuted calls stay dropped. A lane that returned large variants without verdicts, or with SV and CNV agreement offered in place of an alignment check, is rerun with the omission named in its goal. Anything still without a verdict is labelled unconfirmed by alignment.
 
-Step 11: Write the report into report_template.html. Report the top phenotype-related candidates only, no incidental findings: in the secondary findings section write "Not assessed: this analysis reports phenotype-related findings only." Put fusions in the structural variant table with their alignment verdicts. In the methodology, state which modalities were run, which were unavailable or failed, and which filter thresholds produced the candidate set and where each came from, including any relaxation a lane reported. In the limitations, state which findings are unconfirmed by alignment.
+Step 11: Write the report into report_template.html. Report the top phenotype-related candidates only, no incidental findings: in the secondary findings section write "Not assessed: this analysis reports phenotype-related findings only." Put CNVs and fusions in the structural variant table with their alignment verdicts. In the methodology, state the modalities run, unavailable or failed, and the filter thresholds applied with their source, including any relaxation a lane reported. In the limitations, state which findings are unconfirmed by alignment.
 
 ---
 
 ## === EDGE CASES ===
 
-- No phenotype: if the clinical information gives no phenotype or HPO terms, do not guess one and do not dispatch any lane. Write the report with the modality inventory, the result "Not interpreted: no phenotype was provided", and a note that interpretation needs the phenotype, which is given to the pipeline with --aiva_prompts.
+- No phenotype: skip Steps 3 and 4 and do not guess a phenotype. The lanes follow the no-phenotype rule in the brief. State at the top of the report that no phenotype was provided and the findings are not phenotype-matched, and say where a phenotype would change the interpretation.
 - If a lane reports that no candidate survived even after relaxing one axis, re-run the literature search for newer candidate genes before concluding, and say what was relaxed.
-- If only small variant VCFs exist, dispatch Lane A only and say plainly that SV, CNV, fusion and pharmacogenomic calling was not performed. Never present a negative for a modality that was never computed.
-- If the proband has no BAM (the run did not keep BAM files, or started from VCFs), put that in the brief. Say so once in the report, and label every large variant unconfirmed by alignment.
+- If the proband has no BAM, say so once in the report.
 - If the case is somatic with no matched normal, germline events remain in every callset. Put that in the brief, and do not present a tumor-only small variant, SV, CNV, or fusion as somatic without stating that the germline contribution was not subtracted.
-- If a lane's report contradicts the brief (for example, it used a different VCF or ignored the settled filters), discard that report and rerun the lane rather than integrating it.
+- If a lane's report contradicts the brief (for example, it used a different VCF or ignored the given filters), discard that report and rerun the lane rather than integrating it.

@@ -1308,13 +1308,13 @@ The patient report contains:
 
 - the result summary and the primary findings related to the patient's phenotype, classified with ACMG/AMP 2015 (germline) or the AMP/ASCO/CAP 2017 tiers (somatic);
 - an interpretation of each reported variant, with the evidence and numbered references;
-- structural variants and gene fusions, each with an alignment verdict: confirmed, not assessable, or unconfirmed by alignment when no BAM file was available. Calls refuted by the alignments are left out;
+- structural variants, CNVkit copy-number segments and gene fusions, each with an alignment verdict: confirmed, not assessable, or unconfirmed by alignment when no BAM file was available. Calls refuted by the alignments are left out;
 - variants of uncertain significance in phenotype-related genes;
 - mean coverage per sample, when the run computed it;
 - the methodology, including the modalities analysed, the modalities not available, and the filter thresholds applied with their source;
 - the limitations of this case.
 
-Secondary findings are reported as not assessed: the default patient prompt reports phenotype-related findings only. The cohort report summarises findings per patient and the genes and variants that recur across patients.
+Secondary findings are reported as not assessed: the default patient prompt reports phenotype-related findings only. When a patient has no phenotype, the report says so and lists pathogenic and likely pathogenic (germline) or tier I and II (somatic) variants in any gene. The cohort report summarises findings per patient and the genes and variants that recur across patients.
 
 <details markdown="1">
 <summary>Output files</summary>

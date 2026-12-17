@@ -148,6 +148,7 @@ workflow SAREK {
     // To gather inputs for AIVA interpretation
     aiva_vcfs = channel.empty()
     aiva_alignments = channel.empty()
+    aiva_cnv = channel.empty()
 
     /*
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -537,6 +538,11 @@ workflow SAREK {
             contamination_resource_provided,
         )
 
+        // CNVkit calls skip annotation, so AIVA takes them straight from variant calling
+        aiva_cnv = BAM_VARIANT_CALLING_GERMLINE_ALL.out.vcf_cnvkit
+            .mix(BAM_VARIANT_CALLING_TUMOR_ONLY_ALL.out.vcf_cnvkit, BAM_VARIANT_CALLING_SOMATIC_ALL.out.vcf_cnvkit)
+            .map { meta, vcf -> [meta + [variantcaller: 'cnvkit'], vcf] }
+
         // QC on raw variant calls
         VCF_QC_BCFTOOLS_VCFTOOLS(
             BAM_VARIANT_CALLING_GERMLINE_ALL.out.vcf_all.mix(BAM_VARIANT_CALLING_TUMOR_ONLY_ALL.out.vcf_all).mix(BAM_VARIANT_CALLING_SOMATIC_ALL.out.vcf_all),
@@ -674,6 +680,7 @@ workflow SAREK {
     if ('aiva' in tools) {
         VCF_INTERPRET_AIVA(
             aiva_vcfs,
+            aiva_cnv,
             aiva_alignments,
             aiva_coverage,
             fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect(sort: true).ifEmpty([]),

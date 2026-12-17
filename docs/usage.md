@@ -1527,7 +1527,8 @@ A patient's run covers all of its samples, so a tumor and its matched normal are
 
 Each run gets the pipeline's results for its scope:
 
-- every annotated VCF: small variants, and structural variants from Manta and TIDDIT. When several annotators ran on the same calls, AIVA gets each annotated VCF. Each VCF is loaded as a view named after its file. Copy-number calls from CNVkit, ASCAT and Control-FREEC are not annotated by Sarek, so AIVA does not get them.
+- every annotated VCF: small variants, and structural variants from Manta and TIDDIT. When several annotators ran on the same calls, AIVA gets each annotated VCF. Each VCF is loaded as a view named after its file.
+- the CNVkit copy-number calls, with `cnvkit` in `--tools`. Sarek does not annotate copy-number calls, so AIVA gets CNVkit's VCF export as it is and looks up the genes itself. ASCAT and Control-FREEC results are not passed.
 - the BAM files, when the run keeps them (`--save_output_as_bam`, BAM input, or the BAMs Sarek makes for CNVkit, MSIsensor2, MuSE or VarNet). CRAM files are not passed yet. Without a BAM, AIVA cannot check structural variants against the alignments.
 - the mosdepth coverage summary of each sample, from the QC on recalibrated CRAMs. It is missing with `--skip_tools baserecalibrator` or `--skip_tools mosdepth`, and when the run starts from `--step annotate`. Other QC stays in MultiQC.
 - the reference FASTA, with its index and dictionary when the run has them.
@@ -1538,10 +1539,10 @@ Each run gets the pipeline's results for its scope:
 
 The default patient prompt ([`assets/aiva/patient_prompt.txt`](../assets/aiva/patient_prompt.txt)) analyses one proband against their phenotype:
 
-1. AIVA lists the modalities the proband has: small variants, structural variants, copy number and pharmacogenomics. Sarek currently provides small and structural variants only.
+1. AIVA lists the modalities the proband has: small variants, structural variants and copy number.
 2. It builds one candidate gene list from the phenotype and settles the filters: population allele frequency, consequence, depth and genotype quality.
 3. It runs one sub-agent per modality in parallel. A fusion sub-agent reads gene fusions from the snpEff annotations of the structural variant calls, so fusions need `snpeff` or `merge` in `--tools`.
-4. It combines the results by gene. A recessive gene with a small variant and a deletion becomes a compound candidate. Every structural variant carries an alignment verdict: confirmed, refuted (dropped), not assessable, or unconfirmed by alignment when no BAM was available.
+4. It combines the results by gene. A recessive gene with a small variant and a deletion becomes a compound candidate. Every structural variant and copy-number segment carries an alignment verdict: confirmed, refuted (dropped), not assessable, or unconfirmed by alignment when no BAM was available.
 5. It writes the report with phenotype-related findings only, and states which modalities were analysed and which filters were applied.
 
 AIVA cannot ask questions during a pipeline run. It takes the phenotype, the analysis intent (germline or somatic), any gene panel and any filter thresholds from the patient's clinical information. Without them it uses:
@@ -1550,19 +1551,18 @@ AIVA cannot ask questions during a pipeline run. It takes the phenotype, the ana
 - population allele frequency below 0.01 for germline cases, and no allele frequency filter for somatic cases with a matched normal;
 - no depth or genotype quality filter.
 
-A patient with no phenotype in their clinical information is not interpreted: the report lists the available data and states that a phenotype is needed.
+For a patient with no phenotype in their clinical information, AIVA reports pathogenic and likely pathogenic variants (germline) or tier I and II variants (somatic) in any gene, or in the gene panel if one is given. The report states that the findings are not matched to a phenotype.
 
 ### Editing the patient prompt
 
 The patient prompt is plain text, and AIVA reads all of it, so it has no comments. Its sections are marked with `## === ... ===` headings. Each lane heading ends with `[needs: ...]`, naming the tools that produce its data. A lane whose data is missing is skipped at run time, so deleting it is optional; it only shortens the prompt. When you delete a lane, also remove it from the places that refer to it:
 
-| Section                     | Needs                                                  | Also update when you delete it                                                                 |
-| --------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `LANE A: SMALL VARIANTS`    | a small variant caller in `--tools`                    | Keep it: every run with `aiva` has small variants.                                             |
-| `LANE B: STRUCTURAL VARIANTS` | `manta` or `tiddit`                                  | The Lane B entry in `DISPATCH`, the SV line of the `LANE BRIEF`, the Lane B items in `INTEGRATION`. |
-| `LANE C: COPY NUMBER`       | annotated CNV VCFs, which Sarek does not pass to AIVA yet | The Lane C entry in `DISPATCH`, the CNV line of the `LANE BRIEF`, the Lane C items in `INTEGRATION`. |
-| `LANE D: FUSIONS`           | `manta` or `tiddit`, and `snpeff` or `merge`           | The Lane D entry in `DISPATCH` and the fusion items in `INTEGRATION`.                            |
-| `LANE E: PHARMACOGENOMICS`  | pharmacogenomic results, which Sarek does not produce  | The Lane E entry in `DISPATCH`, the PGx line of the `LANE BRIEF`, the PGx item in `INTEGRATION`. |
+| Section                       | Needs                                        | Also update when you delete it                                                                    |
+| ----------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `LANE A: SMALL VARIANTS`      | a small variant caller in `--tools`          | Keep it: every run with `aiva` has small variants.                                                |
+| `LANE B: STRUCTURAL VARIANTS` | `manta` or `tiddit`                          | The Lane B entry in `DISPATCH`, the SV entry of the `LANE BRIEF`, the Lane B items in `INTEGRATION`. Lane D depends on Lane B. |
+| `LANE C: COPY NUMBER`         | `cnvkit`                                     | The Lane C entry in `DISPATCH`, the CNV entry of the `LANE BRIEF`, the Lane C items in `INTEGRATION`. |
+| `LANE D: FUSIONS`             | `manta` or `tiddit`, and `snpeff` or `merge` | The Lane D entry in `DISPATCH` and the fusion items in `INTEGRATION`.                              |
 
 Pass the edited file with `--aiva_prompt_file`. In the report template, the structural variant table is `<section id="sv-cnv">`; delete it the same way if your runs have no structural variants.
 
@@ -1599,11 +1599,11 @@ Patient details such as name, date of birth, MRN, ordering provider and indicati
 
 AIVA cannot ask questions, so check these before the run:
 
-- Each patient to interpret has a row in `--aiva_prompts` with a clinical information file that gives the phenotype or HPO terms. Patients without a phenotype are not interpreted.
+- Each patient has a row in `--aiva_prompts` with a clinical information file that gives the phenotype or HPO terms. Without one, the report is not phenotype-matched.
 - The analysis intent is right. AIVA takes it from the clinical information, or else from each sample's tumor or normal status in the samplesheet.
 - Any gene panel and any filter thresholds you want are in the clinical information. Otherwise AIVA uses the defaults described above.
 - The run keeps BAM files (`--save_output_as_bam`) if structural variants should be checked against the alignments.
-- `snpeff` or `merge` is in `--tools` if gene fusions should be reported.
+- `snpeff` or `merge` is in `--tools` if gene fusions should be reported, and `cnvkit` if copy-number variants should be.
 - `--wes` is set for exome data, so the report states the right assay and its limits.
 - The Nextflow secret `AIVA_LLM_API_KEY` is set, and `--aiva_model` and `--aiva_base_url` name your provider.
 

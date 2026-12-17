@@ -900,7 +900,7 @@
             "type": "object",
             "fa_icon": "fas fa-user-md",
             "description": "Options for the AIVA agent run with `--tools aiva`.",
-            "help_text": "AIVA runs per patient and/or for the whole cohort (`--aiva_scope`). It gets every annotated VCF, the BAM files when the run keeps them (`--save_output_as_bam`), each sample's mosdepth coverage summary and the reference, and fills in an HTML report template. The LLM API key is read from the Nextflow secret `AIVA_LLM_API_KEY` (`nextflow secrets set AIVA_LLM_API_KEY sk-...`). The agent needs outbound HTTPS to the model provider and to public databases (NCBI, ClinicalTrials.gov, Ensembl VEP REST).",
+            "help_text": "AIVA runs per patient and/or for the whole cohort (`--aiva_scope`). It gets every annotated VCF, the CNVkit copy-number calls, the BAM files when the run keeps them (`--save_output_as_bam`), each sample's mosdepth coverage summary and the reference, and fills in an HTML report template. The LLM API key is read from the Nextflow secret `AIVA_LLM_API_KEY` (`nextflow secrets set AIVA_LLM_API_KEY sk-...`). The agent needs outbound HTTPS to the model provider and to public databases (NCBI, ClinicalTrials.gov, Ensembl VEP REST).",
             "properties": {
                 "aiva_scope": {
                     "type": "string",
