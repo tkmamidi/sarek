@@ -27,17 +27,17 @@ workflow VCF_INTERPRET_AIVA {
     cnv_indexed = AIVA_CNV_BGZIPTABIX.out.output.join(AIVA_CNV_BGZIPTABIX.out.index, failOnDuplicate: true, failOnMismatch: true)
 
     vcf_keyed = vcf_ann.mix(cnv_indexed).flatMap { meta, vcf, tbi ->
-        def record = fileRecord('vcf', meta, vcf.name, [vcf, tbi])
+        def record = fileRecord('vcf', meta, [vcf, tbi])
         scopeKeys(meta, scopes).collect { key -> [key, record] }
     }
 
     bam_keyed = alignments.flatMap { meta, bam, bai ->
-        def record = fileRecord('bam', meta, meta.id, [bam, bai])
+        def record = fileRecord('bam', meta, [bam, bai])
         scopeKeys(meta, scopes).collect { key -> [key, record] }
     }
 
     coverage_keyed = coverage.flatMap { meta, summary ->
-        def record = fileRecord('qc', meta, summary.name, [summary])
+        def record = fileRecord('qc', meta, [summary])
         scopeKeys(meta, scopes).collect { key -> [key, record] }
     }
 
@@ -49,7 +49,7 @@ workflow VCF_INTERPRET_AIVA {
             def scope = key[0]
             def id = key[1]
             // Sorted on the full path too, so a resumed run builds the same task inputs
-            def sorted = uniqueAliases(records.toSorted { a, b -> a.kind <=> b.kind ?: a.alias <=> b.alias ?: a.files[0].toString() <=> b.files[0].toString() })
+            def sorted = records.toSorted { a, b -> a.kind <=> b.kind ?: a.files[0].name <=> b.files[0].name ?: a.files[0].toString() <=> b.files[0].toString() }
             def vcfs = staged(sorted.findAll { record -> record.kind == 'vcf' })
             def bams = staged(sorted.findAll { record -> record.kind == 'bam' })
             def qc = staged(sorted.findAll { record -> record.kind == 'qc' })
@@ -78,10 +78,9 @@ workflow VCF_INTERPRET_AIVA {
 }
 
 // One file AIVA reads, with what the manifest says about it
-def fileRecord(kind, meta, name, files) {
+def fileRecord(kind, meta, files) {
     return [
         kind: kind,
-        alias: aivaAlias(name),
         patient: meta.patient ?: '',
         sample: meta.sample ?: meta.id,
         status: sampleStatus(meta),
@@ -91,29 +90,15 @@ def fileRecord(kind, meta, name, files) {
     ]
 }
 
-// Each file goes in its own numbered folder, matching the module's stageAs: two samples' files can share a name
+// Each file goes in its own numbered folder, matching the module's stageAs: two samples' files can share a name.
+// The alias is numbered too, because AIVA limits it to 32 characters.
 def staged(records) {
-    return records.withIndex(1).collect { record, i -> record + [path: "${record.kind}/${i}/${record.files[0].name}"] }
-}
-
-// Suffix repeated aliases with _2, _3, ...
-def uniqueAliases(records) {
-    def counts = [:]
-    return records.collect { record ->
-        counts[record.alias] = (counts[record.alias] ?: 0) + 1
-        counts[record.alias] == 1 ? record : record + [alias: "${record.alias}_${counts[record.alias]}"]
-    }
+    return records.withIndex(1).collect { record, i -> record + [alias: "${record.kind}_${i}", path: "${record.kind}/${i}/${record.files[0].name}"] }
 }
 
 // AIVA's --vcf or --bam value: alias=path pairs separated by commas
 def aivaSpec(records) {
     return records.collect { record -> "${record.alias}=${record.path}" }.join(',')
-}
-
-// AIVA aliases must be identifiers: letters, digits and underscores, not starting with a digit
-def aivaAlias(name) {
-    def alias = name.toString().replaceAll(/(\.ann)?\.vcf(\.gz)?$/, '').replaceAll(/[^A-Za-z0-9_]/, '_')
-    return alias ==~ /^[A-Za-z].*/ ? alias : "s_${alias}"
 }
 
 // Which runs a file belongs to: its patient's and/or the cohort's. Files without a patient (joint calling) go to the cohort only.

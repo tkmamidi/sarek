@@ -1529,7 +1529,7 @@ A patient's run covers all of its samples, so a tumor and its matched normal are
 
 Each run gets the pipeline's results for its scope:
 
-- every annotated VCF: small variants, and structural variants from Manta and TIDDIT. When several annotators ran on the same calls, AIVA gets each annotated VCF. Each VCF is loaded as a view named after its file.
+- every annotated VCF: small variants, and structural variants from Manta and TIDDIT. When several annotators ran on the same calls, AIVA gets each annotated VCF. Each VCF is loaded as a numbered view, listed in `manifest.tsv`.
 - the CNVkit copy-number calls, with `cnvkit` in `--tools`. Sarek does not annotate copy-number calls, so AIVA gets CNVkit's VCF export as it is and looks up the genes itself. ASCAT and Control-FREEC results are not passed.
 - the BAM files, when the run keeps them (`--save_output_as_bam`, BAM input, or the BAMs Sarek makes for CNVkit, MSIsensor2, MuSE or VarNet). CRAM files are not passed yet. Without a BAM, AIVA cannot check structural variants against the alignments.
 - the mosdepth coverage summary of each sample, from the QC on recalibrated CRAMs. It is missing with `--skip_tools baserecalibrator` or `--skip_tools mosdepth`, and when the run starts from `--step annotate`. Other QC stays in MultiQC.
