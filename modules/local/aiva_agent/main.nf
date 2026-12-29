@@ -55,7 +55,7 @@ process AIVA_AGENT {
     - reference/: the reference FASTA, with its index and dictionary when the run has them.
     - report_template.html: the report template.
 
-    Fill in report_template.html following the instructions in its comments, and write the finished report to ${prefix}.aiva.html in your working directory. Then answer with a short Markdown summary of the report.
+    Fill in report_template.html following the instructions in its comments, and write the finished report to ${prefix}.aiva.html in your working directory. Then answer with a short Markdown summary of the report. Refer to files by name, never by their full path.
     END_OF_CONTEXT
 
     aiva_agent \\
