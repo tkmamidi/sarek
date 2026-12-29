@@ -52,14 +52,14 @@
             "No VCF files",
             "No warnings",
             [
-                "[ERROR] `--tools aiva` needs an annotated VCF. Add an annotator to --tools, for example `--tools vep,aiva`."
+                "`--tools aiva` needs an annotated VCF. Add an annotator to --tools, for example `--tools vep,aiva`."
             ]
         ],
         "meta": {
             "nf-test": "0.9.3",
             "nextflow": "26.10.8"
         },
-        "timestamp": "2026-12-15T11:12:57.295408218"
+        "timestamp": "2026-12-29T01:29:49.771993865"
     },
     "-profile test --tools bcfann,aiva -stub": {
         "content": [

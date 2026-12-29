@@ -33,7 +33,7 @@ nextflow_pipeline {
                 tools: 'aiva'
             ],
             failure: true,
-            snapshot: 'stdout',
+            snapshot: 'stderr,stdout',
             snapshot_include: 'needs an annotated VCF'
         ]
     ]
