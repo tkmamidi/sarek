@@ -260,6 +260,9 @@ def validateInputParameters(vep_loftee, vep_loftee_gerp_bigwig, tools) {
     genomeExistsError()
     sparkAndBam()
     parabricksMutectcallerIgnoredParams(tools)
+    aivaNeedsAnnotation(tools)
+    aivaNeedsApiKey(tools)
+    aivaDataNotice(tools)
     noIntervalsWithIntervals()
     intervalsMatchReference()
     lofteeGerpRequiresLoftee(vep_loftee, vep_loftee_gerp_bigwig)
@@ -363,6 +366,32 @@ def parabricksMutectcallerIgnoredParams(tools) {
 def lofteeGerpRequiresLoftee(vep_loftee, vep_loftee_gerp_bigwig) {
     if (vep_loftee_gerp_bigwig && !vep_loftee) {
         error("--vep_loftee_gerp_bigwig requires --vep_loftee.")
+    }
+}
+
+// Tools that run VCF_ANNOTATE_ALL
+def annotationTools() {
+    return ['merge', 'snpeff', 'vep', 'bcfann', 'snpsift']
+}
+
+// Exit if AIVA is requested without an annotator: the agent reads consequences from an annotated VCF
+def aivaNeedsAnnotation(tools) {
+    if ('aiva' in tools && !annotationTools().any { tool -> tool in tools }) {
+        error("`--tools aiva` needs an annotated VCF. Add an annotator to --tools, for example `--tools vep,aiva`.")
+    }
+}
+
+// Shown at launch because the docs are easy to miss
+def aivaDataNotice(tools) {
+    if ('aiva' in tools) {
+        log.info("AIVA sends the prompt, the clinical information and the variant records it queries to your LLM provider, not whole VCF or BAM files. Use an API key with zero data retention. You run AIVA at your own risk.")
+    }
+}
+
+// Exit at launch rather than when AIVA starts, after variant calling and annotation. Stub runs need no key.
+def aivaNeedsApiKey(tools) {
+    if ('aiva' in tools && !workflow.stubRun && !secrets.AIVA_LLM_API_KEY) {
+        error("`--tools aiva` needs the Nextflow secret AIVA_LLM_API_KEY. Set it with `nextflow secrets set AIVA_LLM_API_KEY <your key>`.")
     }
 }
 

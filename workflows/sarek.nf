@@ -7,6 +7,7 @@
 include { paramsSummaryMap                                  } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc                              } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML                            } from 'plugin/nf-core-utils'
+include { annotationTools                                   } from '../subworkflows/local/utils_nfcore_sarek_pipeline'
 include { methodsDescriptionText                            } from '../subworkflows/local/utils_nfcore_sarek_pipeline'
 
 // Create samplesheets to restart from different steps
@@ -50,6 +51,9 @@ include { VCF_QC_BCFTOOLS_VCFTOOLS                          } from '../subworkfl
 
 // Annotation
 include { VCF_ANNOTATE_ALL                                  } from '../subworkflows/local/vcf_annotate_all'
+
+// Interpretation
+include { VCF_INTERPRET_AIVA                                } from '../subworkflows/local/vcf_interpret_aiva'
 
 // MULTIQC
 include { MULTIQC                                           } from '../modules/nf-core/multiqc'
@@ -132,10 +136,19 @@ workflow SAREK {
     vep_genome
     vep_species
     snpsift_db // channel: [[databases], [tbis], [vardbs], [fields], [prefixes]]
+    aiva_scopes          // list: 'patient' and/or 'cohort'
+    aiva_prompt_file     // file or null: prompt overriding the per-scope default
+    aiva_report_template // file or null: HTML template overriding the per-scope default
+    aiva_prompts         // map: patient id (or 'cohort') -> prompt file
 
     main:
     // To gather all QC reports for MultiQC
     reports = channel.empty()
+
+    // To gather inputs for AIVA interpretation
+    aiva_vcfs = channel.empty()
+    aiva_alignments = channel.empty()
+    aiva_cnv = channel.empty()
 
     /*
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -285,10 +298,14 @@ workflow SAREK {
     )
 
     reports = reports.mix(CRAM_SAMPLEQC.out.reports)
+    aiva_coverage = CRAM_SAMPLEQC.out.coverage
 
     if (tools) {
 
         bam_variant_calling = channel.empty()
+
+        // AIVA reads BAM only: native BAMs, or every BAM once CRAMs are converted below
+        aiva_alignments = cram_variant_calling.filter { _meta, file, _index -> file.name.endsWith('.bam') }
 
         //  For cnvkit, msisensor2, muse and varnet we need to use bam input and not cram
         if ('cnvkit' in tools || 'msisensor2' in tools || 'muse' in tools || 'varnet' in tools) {
@@ -309,6 +326,8 @@ workflow SAREK {
                 .map { meta, bam, bai ->
                     [meta + [data_type: 'bam'], bam, bai]
                 }
+
+            aiva_alignments = bam_variant_calling
         }
 
         // Logic to separate germline samples, tumor samples with no matched normal, and combine tumor-normal pairs
@@ -519,6 +538,11 @@ workflow SAREK {
             contamination_resource_provided,
         )
 
+        // CNVkit calls skip annotation, so AIVA takes them straight from variant calling
+        aiva_cnv = BAM_VARIANT_CALLING_GERMLINE_ALL.out.vcf_cnvkit
+            .mix(BAM_VARIANT_CALLING_TUMOR_ONLY_ALL.out.vcf_cnvkit, BAM_VARIANT_CALLING_SOMATIC_ALL.out.vcf_cnvkit)
+            .map { meta, vcf -> [meta + [variantcaller: 'cnvkit'], vcf] }
+
         // QC on raw variant calls
         VCF_QC_BCFTOOLS_VCFTOOLS(
             BAM_VARIANT_CALLING_GERMLINE_ALL.out.vcf_all.mix(BAM_VARIANT_CALLING_TUMOR_ONLY_ALL.out.vcf_all).mix(BAM_VARIANT_CALLING_SOMATIC_ALL.out.vcf_all),
@@ -572,7 +596,7 @@ workflow SAREK {
             vcf_to_annotate = input_sample
         }
 
-        if ('merge' in tools || 'snpeff' in tools || 'vep' in tools || 'bcfann' in tools || 'snpsift' in tools) {
+        if (annotationTools().any { tool -> tool in tools }) {
 
             vep_fasta = params.vep_include_fasta ? fasta : [[id: 'null'], []]
 
@@ -593,6 +617,8 @@ workflow SAREK {
                 bcftools_header_lines,
                 snpsift_db,
             )
+
+            aiva_vcfs = VCF_ANNOTATE_ALL.out.vcf_ann
         }
     }
 
@@ -647,6 +673,31 @@ workflow SAREK {
             ]
         }.filter { 'multiqc' !in skip_tools }
     )
+
+    //
+    // INTERPRETATION: AIVA
+    //
+    if ('aiva' in tools) {
+        VCF_INTERPRET_AIVA(
+            aiva_vcfs,
+            aiva_cnv,
+            aiva_alignments,
+            aiva_coverage,
+            fasta.map { _meta, fasta_ -> fasta_ }.mix(fasta_fai.map { _meta, fai -> fai }, dict.map { _meta, dict_ -> dict_ }).collect(sort: true).ifEmpty([]),
+            aiva_scopes,
+            aiva_prompt_file,
+            aiva_report_template,
+            aiva_prompts,
+            params.wes ? 'WES' : 'WGS',
+        )
+
+        if ('versions' !in skip_tools) {
+            VCF_INTERPRET_AIVA.out.versions
+                .unique()
+                .map { process, tool, version -> "${process.tokenize(':').last()}:\n  ${tool}: ${version}" }
+                .collectFile(storeDir: "${params.outdir}/pipeline_info", name: 'nf_core_sarek_aiva_versions.yml', sort: true, newLine: true)
+        }
+    }
 
     emit:
     multiqc_report  = MULTIQC.out.report.map { _meta, report -> [report] }.toList() // channel: /path/to/multiqc_report.html

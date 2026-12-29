@@ -60,6 +60,7 @@ workflow BAM_VARIANT_CALLING_TUMOR_ONLY_ALL {
     vcf_mpileup    = channel.empty()
     vcf_mutect2    = channel.empty()
     vcf_tiddit     = channel.empty()
+    vcf_cnvkit     = channel.empty()
     vcf_tnscope    = channel.empty()
 
     // Initialize empty TBI channels
@@ -109,6 +110,8 @@ workflow BAM_VARIANT_CALLING_TUMOR_ONLY_ALL {
             [[id: "null"], []],
             cnvkit_reference.map { reference -> [[id: reference[0].baseName], reference] },
         )
+
+        vcf_cnvkit = BAM_VARIANT_CALLING_CNVKIT.out.cnv_calls_export
     }
 
     // FREEBAYES
@@ -323,6 +326,7 @@ workflow BAM_VARIANT_CALLING_TUMOR_ONLY_ALL {
     vcf_mutect2
     vcf_parabricks_mutectcaller
     vcf_tiddit
+    vcf_cnvkit // channel: [ meta, vcf ] CNVkit calls, uncompressed and unannotated
     vcf_tnscope
     vcf_varnet
     tbi_freebayes

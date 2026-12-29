@@ -32,4 +32,5 @@ workflow CRAM_QC_MOSDEPTH_SAMTOOLS {
 
     emit:
     reports
+    coverage = MOSDEPTH.out.summary_txt // channel: [ val(meta), summary.txt ]
 }

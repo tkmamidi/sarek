@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- [#XXXX](https://github.com/nf-core/sarek/pull/XXXX) - Add AIVA (`--tools aiva`): an LLM agent that runs per patient and/or for the cohort (`--aiva_scope`), reads every annotated VCF, CNVkit copy-number calls, BAM, coverage summary and the reference, and fills in an HTML report template (`--aiva_report_template`), with per-patient clinical information from `--aiva_prompts`, by [@tkmamidi](https://github.com/tkmamidi)
 - [#2311](https://github.com/nf-core/sarek/pull/2311) - Add VarNet (`--tools varnet`) as somatic SNV and indel caller for tumor-normal pairs and tumor-only samples, downloading the tumor-only resources when `--varnet_resources` is not set
 - [#2353](https://github.com/nf-core/sarek/pull/2353) - Add joint germline calling (`--joint_germline`), dbSNP annotation and `--gatk_pcr_indel_model` support to Parabricks HaplotypeCaller. Single-sample VCFs are now also filtered with CNNScoreVariants/FilterVariantTranches by default, published as `<sample>.parabricks_haplotypecaller.filtered.vcf.gz`; use `--skip_tools parabricks_haplotypecaller_filter` for the previous unfiltered output
 - [#2389](https://github.com/nf-core/sarek/pull/2389) - Add `--cf_omit_sex` to leave the `sex` line out of the Control-FREEC config. Control-FREEC 11.6b can abort with `std::length_error` on some tumor-only WES samples when `sex` and `minimalSubclonePresence` are both set ([#1376](https://github.com/nf-core/sarek/issues/1376)); omitting `sex` avoids it. With it set, the samplesheet `sex` is no longer required for Control-FREEC. Default `false`, so results are unchanged
@@ -49,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | `--varnet_resources`       | Added  |
 | `--deepsomatic_ffpe`       | Added  |
 | `--vep_loftee_gerp_bigwig` | Added  |
+| `--aiva_base_url`          | Added  |
+| `--aiva_max_turns`         | Added  |
+| `--aiva_model`             | Added  |
+| `--aiva_prompt_file`       | Added  |
+| `--aiva_prompts`           | Added  |
+| `--aiva_report_template`   | Added  |
+| `--aiva_scope`             | Added  |
 
 ### Developer section
 

@@ -73,6 +73,7 @@ Depending on the options and samples provided, the pipeline can currently perfor
   - `Varlociraptor` for all vcfs
 - Variant filtering and annotation (`SnpEff`, `Ensembl VEP`, `BCFtools annotate`, `SnpSift`)
 - Summarise and represent QC (`MultiQC`)
+- Interpretation of all results and a draft clinical report with an LLM agent, per patient and/or per cohort (`AIVA`)
 
 <p align="center">
     <img title="Sarek Workflow" src="docs/images/sarek_subway_animated.svg" width=60%>

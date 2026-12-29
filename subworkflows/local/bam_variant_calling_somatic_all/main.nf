@@ -68,6 +68,7 @@ workflow BAM_VARIANT_CALLING_SOMATIC_ALL {
     vcf_mutect2      = channel.empty()
     vcf_strelka      = channel.empty()
     vcf_tiddit       = channel.empty()
+    vcf_cnvkit       = channel.empty()
     vcf_tnscope      = channel.empty()
     tbi_freebayes    = channel.empty()
     tbi_manta        = channel.empty()
@@ -139,6 +140,8 @@ workflow BAM_VARIANT_CALLING_SOMATIC_ALL {
             intervals_bed_combined.map { _intervals -> _intervals ? [[id: _intervals[0].baseName], _intervals] : [[id: 'no_intervals'], []] },
             [[id: "null"], []],
         )
+
+        vcf_cnvkit = BAM_VARIANT_CALLING_CNVKIT.out.cnv_calls_export
     }
 
     // FREEBAYES
@@ -396,6 +399,7 @@ workflow BAM_VARIANT_CALLING_SOMATIC_ALL {
     vcf_parabricks_mutectcaller
     vcf_strelka
     vcf_tiddit
+    vcf_cnvkit // channel: [ meta, vcf ] CNVkit calls, uncompressed and unannotated
     vcf_tnscope
     vcf_varnet
     tbi_all
